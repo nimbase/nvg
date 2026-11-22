@@ -168,6 +168,11 @@ type
       ## `ha` for justification with baseline items and no gap, i.e.
       ## legacy behavior). `justify` set explicitly distributes every
       ## line to the width; `gap` and item alignment need no width.
+    colFlex*: TextColFlex
+      ## Flex column options for the block axis (zero value is legacy:
+      ## `va` owns the block, no gap). `gap` adds inter-line px with
+      ## or without a height; explicit `justify` distributes leftover
+      ## `boxH` and owns the block (the `va` shift stays zero).
 
   TextHit* = object
     ## A laid-out text position: physical `line`, glyph `index`
@@ -253,6 +258,18 @@ type
     gap*: float64
       ## Fixed px added at each word boundary crossed (single-word
       ## lines have none). Independent of any distribution width.
+
+  TextColFlex* = object
+    ## Flex column options for the box block axis (the box is the
+    ## flex container, its lines the items). Mirror of `TextRowFlex`:
+    ## the zero value is legacy behavior (box vertical align owns the
+    ## block, no gap). `gap` adds fixed px at each line boundary
+    ## (single-line boxes have none) with or without a box height;
+    ## `justify` distributes leftover `boxH` over the line boundaries
+    ## and, when explicit, owns the block axis (the `va` shift stays
+    ## zero, like explicit row justify skipping box-relative align).
+    justify*: FlexJustify
+    gap*: float64
 
   SpanBoxKind* = enum
     sbkNone
@@ -1112,6 +1129,68 @@ proc spanBaselines*(lines: openArray[ShapedLine], sizePx,
     result[i] = result[i - 1] + 0.2 * hs[i - 1] + 0.8 * hs[i] +
       (if newPara.len == lines.len and newPara[i]: paragraphGap
         else: 0.0)
+
+proc applyColFlex*(lay: var TextLayout, targetH: float64,
+    flex: TextColFlex) =
+  ## Block-axis flex over box lines, mirroring the row distribution in
+  ## `assembleSpans`: `gap` rides each line boundary (single lines
+  ## unaffected), then an explicit `justify` spreads leftover
+  ## `targetH` over the internal boundaries. Block height is pen-space
+  ## like the row advance: the baseline span plus one trailing step
+  ## (last boundary, else `lineHeightPx`). Only positive leftover
+  ## distributes; center/end shift content and keep the natural block.
+  ## Glyph-riding extras (plain-path `paragraphGap`) sit outside the
+  ## distributed grid. No-op without lines or with mismatched `lineYs`.
+  if lay.lines.len == 0 or lay.lineYs.len != lay.lines.len:
+    return
+  let n = lay.lines.len
+  if flex.gap != 0.0:
+    for i in 1 ..< n:
+      lay.lineYs[i] += flex.gap * float64(i)
+  if targetH <= 0.0 or flex.justify == fjInherit:
+    return
+  let bottomStep =
+    if n >= 2: lay.lineYs[n - 1] - lay.lineYs[n - 2]
+    else: lay.lineHeightPx
+  let free = targetH - ((lay.lineYs[n - 1] - lay.lineYs[0]) + bottomStep)
+  if free <= 0.0:
+    return
+  template shiftAll(dx: float64) =
+    if dx != 0.0:
+      for j in 0 ..< n:
+        lay.lineYs[j] += dx
+  if n < 2:
+    # Single line: center/end shift the (gap-inclusive) block.
+    case flex.justify
+    of fjCenter:
+      shiftAll(free * 0.5)
+    of fjEnd:
+      shiftAll(free)
+    else:
+      discard
+    return
+  template shiftFrom(li: int, dx: float64) =
+    if dx != 0.0:
+      for j in li ..< n:
+        lay.lineYs[j] += dx
+  case flex.justify
+  of fjInherit, fjStart:
+    discard
+  of fjCenter:
+    shiftAll(free * 0.5)
+  of fjEnd:
+    shiftAll(free)
+  of fjSpaceBetween:
+    for b in 1 ..< n:
+      shiftFrom(b, free / float64(n - 1))
+  of fjSpaceAround:
+    shiftAll(free / float64(2 * (n - 1)))
+    for b in 1 ..< n:
+      shiftFrom(b, free / float64(n - 1))
+  of fjSpaceEvenly:
+    shiftAll(free / float64(n))
+    for b in 1 ..< n:
+      shiftFrom(b, free / float64(n))
 
 proc layoutText*(font: TextFont, sizePx: float64, s: string,
     letterSpacing = 0.0, lineHeightMul = 1.2,

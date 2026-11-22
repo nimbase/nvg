@@ -1014,3 +1014,104 @@ test "path boxes fill with the span color":
   check p.r > 0.9 and p.g < 0.1 and p.b < 0.1
   let between = c.surface.getPixel(21, 29)
   check between.r > 0.9 # white: A ink ends at 20, box starts at 22
+
+test "column gap rides line boundaries, single lines unaffected":
+  let font = loadFontBytes(buildTestFont())
+  var o = TextBoxOpts(maxW: 200, colFlex: TextColFlex(gap: 6.0))
+  let bl = layoutBoxOpts(font, 20.0, "A\nB", 0.0, 1.2, 0.0, o, [], [])
+  check bl.lay.lines.len == 2
+  check bl.lay.lineY(0) == 0.0
+  check bl.lay.lineY(1) == 30.0 # 24 step + 6 gap
+  let single = layoutBoxOpts(font, 20.0, "A", 0.0, 1.2, 0.0, o, [], [])
+  check single.lay.lineY(0) == 0.0
+  check close(single.shift, 13.984375) # legacy va (tvaTop default)
+
+test "column justify distributes leftover box height":
+  let font = loadFontBytes(buildTestFont())
+  # 2 lines at step 24: block 48, boxH 100 leaves 52.
+  let start = layoutBoxOpts(font, 20.0, "A\nB", 0.0, 1.2, 0.0,
+    TextBoxOpts(maxW: 200, boxH: 100,
+      colFlex: TextColFlex(justify: fjStart)), [], [])
+  check start.lay.lineY(0) == 0.0
+  check start.lay.lineY(1) == 24.0
+  check start.shift == 0.0 # explicit justify owns the block
+  let center = layoutBoxOpts(font, 20.0, "A\nB", 0.0, 1.2, 0.0,
+    TextBoxOpts(maxW: 200, boxH: 100,
+      colFlex: TextColFlex(justify: fjCenter)), [], [])
+  check center.lay.lineY(0) == 26.0
+  check center.lay.lineY(1) == 50.0
+  check center.shift == 0.0
+  let ends = layoutBoxOpts(font, 20.0, "A\nB", 0.0, 1.2, 0.0,
+    TextBoxOpts(maxW: 200, boxH: 100,
+      colFlex: TextColFlex(justify: fjEnd)), [], [])
+  check ends.lay.lineY(0) == 52.0
+  check ends.lay.lineY(1) == 76.0
+  let between = layoutBoxOpts(font, 20.0, "A\nB", 0.0, 1.2, 0.0,
+    TextBoxOpts(maxW: 200, boxH: 100,
+      colFlex: TextColFlex(justify: fjSpaceBetween)), [], [])
+  check between.lay.lineY(0) == 0.0
+  check between.lay.lineY(1) == 76.0
+  let around = layoutBoxOpts(font, 20.0, "A\nB", 0.0, 1.2, 0.0,
+    TextBoxOpts(maxW: 200, boxH: 100,
+      colFlex: TextColFlex(justify: fjSpaceAround)), [], [])
+  check around.lay.lineY(0) == 26.0
+  check around.lay.lineY(1) == 102.0
+  let evenly = layoutBoxOpts(font, 20.0, "A\nB", 0.0, 1.2, 0.0,
+    TextBoxOpts(maxW: 200, boxH: 100,
+      colFlex: TextColFlex(justify: fjSpaceEvenly)), [], [])
+  check evenly.lay.lineY(0) == 26.0
+  check evenly.lay.lineY(1) == 76.0
+
+test "inherited column justify keeps legacy vertical align":
+  let font = loadFontBytes(buildTestFont())
+  let bl = layoutBoxOpts(font, 20.0, "A\nB", 0.0, 1.2, 0.0,
+    TextBoxOpts(maxW: 200, boxH: 100, va: tvaMiddle), [], [])
+  check bl.lay.lineY(0) == 0.0
+  check bl.lay.lineY(1) == 24.0
+  # Union ink -13.984375..24 (A top quantized to 1/64, B bottom on
+  # line 2): (100 - 37.984375) / 2 + 13.984375.
+  check close(bl.shift, 44.9921875)
+
+test "column justify needs a box height and leftover":
+  let font = loadFontBytes(buildTestFont())
+  let noH = layoutBoxOpts(font, 20.0, "A\nB", 0.0, 1.2, 0.0,
+    TextBoxOpts(maxW: 200,
+      colFlex: TextColFlex(justify: fjCenter)), [], [])
+  check noH.lay.lineY(1) == 24.0 # no height: nothing to spread
+  check close(noH.shift, 13.984375) # va still applies (A top 1/64)
+  let full = layoutBoxOpts(font, 20.0, "A\nB", 0.0, 1.2, 0.0,
+    TextBoxOpts(maxW: 200, boxH: 10,
+      colFlex: TextColFlex(justify: fjCenter)), [], [])
+  check full.lay.lineY(1) == 24.0 # overfull: no negative spread
+  check full.shift == 0.0 # explicit justify still owns the block
+
+test "column gap and justify compose":
+  let font = loadFontBytes(buildTestFont())
+  let bl = layoutBoxOpts(font, 20.0, "A\nB", 0.0, 1.2, 0.0,
+    TextBoxOpts(maxW: 200, boxH: 100,
+      colFlex: TextColFlex(justify: fjCenter, gap: 6.0)), [], [])
+  # Grid [0, 30] + trailing 30 = 60 block, 40 free, centered.
+  check bl.lay.lineY(0) == 20.0
+  check bl.lay.lineY(1) == 50.0
+
+test "span boxes honor column flex":
+  let font = loadFontBytes(buildTestFont())
+  let spans = [TextSpan(first: 0, last: 1, hasColor: true,
+    color: rgbf(1, 0, 0))]
+  var o = TextBoxOpts(maxW: 200, boxH: 100,
+    colFlex: TextColFlex(justify: fjCenter, gap: 6.0))
+  let bl = layoutBoxSpans(font, 20.0, "A\nB", spans, 0.0, 1.2, 0.0,
+    o, [], [])
+  # Span baselines split 0.2/0.8 in float, so compare with tolerance.
+  check close(bl.lay.lineY(0), 20.0)
+  check close(bl.lay.lineY(1), 50.0)
+  check bl.shift == 0.0
+
+test "centered column paints centered":
+  let c = testCanvas()
+  var o = TextBoxOpts(maxW: 200, boxH: 100,
+    colFlex: TextColFlex(justify: fjCenter))
+  discard c.fillTextBox(0, 0, "A", o)
+  # Single line: block 24, free 76, baseline lands at 38, A ink 24..38.
+  check c.surface.getPixel(6, 31).r < 0.1
+  check c.surface.getPixel(6, 5).r > 0.9

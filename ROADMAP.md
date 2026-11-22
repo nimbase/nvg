@@ -32,11 +32,16 @@ a picture, e.g. `proc dominantColors*(s: Surface, n: int): seq[Color]`.
   `examples/effects.nim` printing hex swatches.
 - No GPU mirror needed (analysis op, not a pixel op); CPU-only.
 
-### 3. Flex column (vertical distribution + line gap)
-Mirror of the flex-row slice in `layoutBoxOpts`: block-axis `FlexJustify`
-distribution plus an inter-line gap.
-- Acceptance: hand-computed layout tests; serial suite stays green.
-- Explicitly deferred to item 7: `order`, `flex-shrink`, wrapping.
+### 3. Flex column (vertical distribution + line gap) — shipped
+Mirror of the flex-row slice: `TextColFlex{justify, gap}` on
+`TextBoxOpts`, block-axis distribution over line boundaries plus an
+inter-line gap, via `applyColFlex` in `src/nvg/text.nim`. Explicit
+`justify` with `boxH > 0` owns the block (the `va` shift stays zero,
+like explicit row justify); `fjInherit` keeps legacy `va`.
+- Acceptance: hand-computed layout tests in `tests/t_textbox.nim`
+  (all six modes, gap, compose, span path, paint smoke); serial
+  suite stays green.
+- Explicitly deferred to item 8: `order`, `flex-shrink`, wrapping.
 
 ### 4. Metal `close` lifetime — shipped
 Today `close` is deterministic and double-close safe, and a `=destroy`

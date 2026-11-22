@@ -1614,8 +1614,10 @@ proc layoutBoxSpans*(font: TextFont, sizePx: float64, s: string,
     newPara[i] = lines[i].para != lines[i - 1].para
   lay.lineYs = spanBaselines(lay.lines, px, lineHeightMul,
     lineHeightAbs, newPara, o.paragraphGap)
+  let colExplicit = o.colFlex.justify != fjInherit
+  lay.applyColFlex(o.boxH, o.colFlex)
   var shift = 0.0
-  if o.va != tvaBaseline:
+  if o.va != tvaBaseline and not (colExplicit and o.boxH > 0.0):
     let ink = layoutInk(lay, thaLeft)
     if ink.found:
       case o.va
@@ -1761,6 +1763,8 @@ proc layoutBoxOpts*(font: TextFont, sizePx: float64, s: string,
     lay.lines.add(shaped)
   lay.lineYs = uniformBaselines(lay.lines.len, step)
   lay = lay.withScaleX(o.scaleX)
+  let colExplicit = o.colFlex.justify != fjInherit
+  lay.applyColFlex(o.boxH, o.colFlex)
   if maxW > 0.0 and (o.ha == thaCenter or o.ha == thaRight):
     # Box-relative alignment: x is always the box left edge, `ha`
     # positions lines within [0, maxW]. Over-wide lines spill evenly
@@ -1792,7 +1796,7 @@ proc layoutBoxOpts*(font: TextFont, sizePx: float64, s: string,
             lay.lines[i].glyphs[j].y0 += acc
             lay.lines[i].glyphs[j].y1 += acc
   var shift = 0.0
-  if o.va != tvaBaseline:
+  if o.va != tvaBaseline and not (colExplicit and o.boxH > 0.0):
     let ink = layoutInk(lay, thaLeft)
     if ink.found:
       case o.va
