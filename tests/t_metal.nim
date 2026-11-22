@@ -13,6 +13,24 @@ test "metal device enumerates with a name":
   else:
     skip()
 
+test "metal close is deterministic and double-close safe":
+  when defined(macosx):
+    if not mtlAvailable():
+      skip()
+    var ctx = newMetalCtx(4, 4)
+    ctx.fillSolid(1.0, 0.0, 0.0, 1.0)
+    ctx.close()
+    ctx.close() # second close is a no-op, must not raise
+    # Dropping a context without close still releases it: the GC hook
+    # runs the same nil-guarded path (exercises `=destroy`).
+    proc dropWithoutClose() =
+      var inner = newMetalCtx(4, 4)
+      inner.fillSolid(0.0, 1.0, 0.0, 1.0)
+    dropWithoutClose()
+    GC_fullCollect()
+  else:
+    skip()
+
 test "compute solid fill matches cpu surface":
   when defined(macosx):
     if not mtlAvailable():

@@ -23,7 +23,9 @@
 ##   to *buffers* and compute texture *reads* work. M0-M1 therefore
 ##   target buffers only; the vertex/fragment render-pipeline path is
 ##   written later and verified on real hardware.
-## - TODO: `close` must be called (defer in tests); no `=destroy` hook yet.
+## - `close` is deterministic but optional: the `=destroy` hook on
+##   `MetalCtx` releases device resources when the last reference
+##   drops (tests still `defer: close` for determinism).
 
 when defined(macosx):
   {.compile: "metal_bridge.m".}
@@ -34,9 +36,26 @@ import ../images
 import ../paint
 import ../surface
 
-type MetalCtx* = ref object
-  p: pointer
-  w*, h*: int
+type
+  MetalCtx* = ref MetalCtxObj
+  MetalCtxObj* = object
+    p: pointer
+    w*, h*: int
+
+when defined(macosx):
+  # Forward declaration: the `=destroy` hook below must be bound before
+  # the first `MetalCtx` construction (`newMetalCtx`); the remaining
+  # bridge imports live with the other `nvgmtl_*` declarations.
+  proc nvgmtl_destroy(p: pointer) {.importc.}
+
+proc `=destroy`*(ctx: var MetalCtxObj) =
+  ## GC fallback: free device resources when the last reference drops
+  ## without an explicit `close`. Same nil-guarded path, so an
+  ## already-closed context is a no-op here.
+  when defined(macosx):
+    if ctx.p != nil:
+      nvgmtl_destroy(ctx.p)
+      ctx.p = nil
 
 const
   MSlotSolid* = 0
@@ -1217,7 +1236,8 @@ static:
 when defined(macosx):
   proc nvgmtl_device_count(): cint {.importc.}
   proc nvgmtl_create(w, h: cint): pointer {.importc.}
-  proc nvgmtl_destroy(p: pointer) {.importc.}
+  # `nvgmtl_destroy` is forward-declared up top (the `=destroy` hook
+  # must bind before the first construction).
   proc nvgmtl_build(p: pointer, slot: cint, src: cstring,
       srclen: cint, name: cstring, namelen: cint): cint {.importc.}
   proc nvgmtl_fill(p: pointer, slot: cint, params: pointer,
@@ -1598,6 +1618,9 @@ proc fillBox*(ctx: MetalCtx, cx, cy, ex, ey, radius,
     nvgmtl_fill(ctx.p, cint(MSlotBox), addr u, cint(sizeof(u)))
 
 proc close*(ctx: MetalCtx) =
+  ## Release the device resources. Deterministic; double-close safe
+  ## (second call is a no-op). The `=destroy` hook runs the same path,
+  ## so a dropped context is still released by the GC.
   when defined(macosx):
     if ctx.p != nil:
       nvgmtl_destroy(ctx.p)

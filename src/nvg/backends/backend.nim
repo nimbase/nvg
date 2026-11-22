@@ -51,7 +51,9 @@ when defined(nvgMetal):
     ## shades on the GPU for source-over only; longer, mapped, or
     ## degenerate paints fall back to the scalar rasterizer, so output
     ## stays identical to `CpuBackend`. Opt-in via
-    ## `newCanvas(w, h, newMetalBackend(w, h))`; call `close` when done.
+    ## `newCanvas(w, h, newMetalBackend(w, h))`; `close` releases device
+    ## resources deterministically (double-close safe), the `MetalCtx`
+    ## `=destroy` hook covers a dropped backend.
     ctx*: MetalCtx
     covBuf*: seq[float32]
 

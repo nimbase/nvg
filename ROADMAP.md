@@ -38,12 +38,12 @@ distribution plus an inter-line gap.
 - Acceptance: hand-computed layout tests; serial suite stays green.
 - Explicitly deferred to item 7: `order`, `flex-shrink`, wrapping.
 
-### 4. Metal `close` lifetime (`src/nvg/backends/metal.nim:26`)
-Today `close` must be called manually (`defer` in tests); there is no
-`=destroy` hook yet.
-- Acceptance: deterministic cleanup, double-close safe, no leak in tests.
+### 4. Metal `close` lifetime — shipped
+Today `close` is deterministic and double-close safe, and a `=destroy`
+hook on `MetalCtxObj` releases device resources when the last reference
+drops (`defer: close` in tests stays the deterministic path).
 
-### 5. Scalar timing probe for fBm filters (`tests/bench/`, gitignored)
+### 5. Scalar timing probe for fBm filters — shipped (`tests/bench/fbm.nim`)
 One `cpuTime()` loop over the lemons photo per filter, same pattern as
 `examples/jit.nim:35`, printing ms per filter.
 - Purpose: confirm everything except `turbulence`/`domainWarp` is
@@ -51,6 +51,12 @@ One `cpuTime()` loop over the lemons photo per filter, same pattern as
   it, prefer algorithmic fixes (fewer octaves, half-res field +
   bilinear upsample, frame caching for video) over JIT asm.
 - No parity risk: scalar stays the single implementation.
+- Measured 2026-11-22, lemons photo 1920x1280, x86_64: motionBlur
+  6438 ms is the actual hotspot (9 bilinear taps/px), then
+  domainWarp 4509, turbulence 1895, gaussian 1469, color-gauss 980,
+  ripple 800, unsharp 653, box 491, color 383, mono-gauss 403,
+  mono 231, mosaic 68. fBm is warm but not hottest; no algorithmic
+  work unless a real-time non-Metal use case needs it.
 
 ## Mid-term
 

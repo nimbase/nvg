@@ -10,7 +10,7 @@ testresults/
 !/tests/fixtures/
 # Build outputs and local tool state (never commit)
 bin/
-bench/
+/bench/
 clue.lock
 plans/
 /examples/out/
