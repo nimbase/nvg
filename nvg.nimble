@@ -11,7 +11,7 @@ srcDir        = "src"
 
 requires "nim >= 2.4.0"
 requires "dynasm >= 0.1.0"
-requires "gh:nimbase/harfnim"
+requires "harfnim >= 0.1.0"
 requires "image >= 0.1.0"
 requires "archive >= 0.1.0"
 requires "buffalo >= 0.1.0"
