@@ -8,6 +8,7 @@
 import ./nvg/types
 import ./nvg/transform
 import ./nvg/path
+import ./nvg/hintfit
 import ./nvg/images
 import ./nvg/paint
 import ./nvg/surface
@@ -28,6 +29,7 @@ import ./nvg/textpath
 export types
 export transform
 export path
+export hintfit
 export images
 export paint
 export surface

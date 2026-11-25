@@ -58,6 +58,7 @@ import std/tables
 import std/unicode
 import ./types
 import ./path
+import ./hintfit
 import harfnim
 
 const textPosScale* = 64
@@ -1620,12 +1621,61 @@ proc ellipsizeLine*(font: TextFont, sizePx: float64, line: string,
 proc sameColor*(a, b: Color): bool =
   a.r == b.r and a.g == b.g and a.b == b.b and a.a == b.a
 
+proc appendHintedContours(p: var Path, xf: Xform, gx, gy,
+    sx, sy: float64, contours: seq[HintedContour]) =
+  ## Replay harfnim-hinted 26.6 device contours (y-up) as user-space verbs.
+  ## Mirrors `replayOutline` (line/quad/cubic reconstruction) with the pen
+  ## flip (`gy - hy/sy`) so hinted ink lands on the shaped pen.
+  for c in contours:
+    if c.pts.len == 0:
+      continue
+    let f = c.pts[0]
+    let (fdx, fdy) = hintedUserOffset(f.x, f.y, sx, sy)
+    p.moveTo(gx + fdx, gy + fdy, xf)
+    var i = 1
+    while i < c.pts.len:
+      if c.pts[i].onCurve:
+        let (dx, dy) = hintedUserOffset(c.pts[i].x, c.pts[i].y,
+          sx, sy)
+        p.lineTo(gx + dx, gy + dy, xf)
+        inc i
+      elif i + 1 < c.pts.len and not c.pts[i + 1].onCurve and
+          i + 2 < c.pts.len and c.pts[i + 2].onCurve:
+        let (d1x, d1y) = hintedUserOffset(c.pts[i].x, c.pts[i].y,
+          sx, sy)
+        let (d2x, d2y) = hintedUserOffset(c.pts[i + 1].x,
+          c.pts[i + 1].y, sx, sy)
+        let (d3x, d3y) = hintedUserOffset(c.pts[i + 2].x,
+          c.pts[i + 2].y, sx, sy)
+        p.bezierTo(gx + d1x, gy + d1y, gx + d2x, gy + d2y,
+          gx + d3x, gy + d3y, xf)
+        i += 3
+      else:
+        let (dcx, dcy) = hintedUserOffset(c.pts[i].x, c.pts[i].y,
+          sx, sy)
+        var nx, ny: int32
+        if i + 1 < c.pts.len:
+          nx = c.pts[i + 1].x
+          ny = c.pts[i + 1].y
+        else:
+          nx = c.pts[0].x
+          ny = c.pts[0].y
+        let (dnx, dny) = hintedUserOffset(nx, ny, sx, sy)
+        p.quadTo(gx + dcx, gy + dcy, gx + dnx, gy + dny, xf)
+        i += 2
+    p.closePath()
+
 proc appendLayoutSpan*(p: var Path, xf: Xform, lay: TextLayout, x, y: float64,
-    ha: TextHAlign, va: TextVAlign, wantColor: bool, color: Color) =
+    ha: TextHAlign, va: TextVAlign, wantColor: bool, color: Color,
+    gridFit = false) =
   ## Like `appendLayout` but only emits one color group: uncolored
   ## glyphs (`wantColor` false) or glyphs exactly matching `color`.
   ## Inline boxes never emit outline verbs here; the canvas paint
-  ## path draws them separately (see `paintBoxes`).
+  ## path draws them separately (see `paintBoxes`). Outlines render
+  ## unhinted (merenda/figdraw model); shaping positions, advances
+  ## and clusters stay exactly as harfnim produced. `gridFit` is a
+  ## no-op kept for API compatibility — define `nvgHinted` at compile
+  ## time to route paint through harfnim's Latin autohinter instead.
   let dy = valignShift(lay, ha, va)
   for i, line in lay.lines:
     let ox = x + linePenX(line.advance, ha)
@@ -1640,22 +1690,36 @@ proc appendLayoutSpan*(p: var Path, xf: Xform, lay: TextLayout, x, y: float64,
       let gf = if g.font != nil: g.font else: lay.font
       if gf == nil:
         continue
-      var ops: seq[DrawOp] = @[]
       var sf = gf.shaper
-      if not sf.drawGlyph(newGlyphId(g.gid),
-          proc(op: DrawOp) = ops.add(op)):
-        continue
       let gs = (if g.size > 0.0: g.size else: lay.sizePx) / gf.upem
       let gx = ox + g.x
       let gy = oy + g.y
+      var usedHint = false
+      when defined(nvgHinted):
+        let gsize = if g.size > 0.0: g.size else: lay.sizePx
+        let sm =
+          if gridFit: snapFitXform(xf)
+          else: (false, 1.0, 1.0)
+        if gridFit and sm.ok:
+          let hr = tryHintGlyph(sf, g.gid, gsize, sm.sx, sm.sy)
+          if hr.ok and hr.contours.len > 0:
+            p.appendHintedContours(xf, gx, gy, sm.sx, sm.sy,
+              hr.contours)
+            usedHint = true
+      if usedHint:
+        continue
+      var ops: seq[DrawOp] = @[]
+      if not sf.drawGlyph(newGlyphId(g.gid),
+          proc(op: DrawOp) = ops.add(op)):
+        continue
       for op in ops:
         case op.kind
         of moveTo:
-          p.moveTo(gx + float64(op.to.x) * gs, gy - float64(op.to.y) * gs,
-            xf)
+          p.moveTo(gx + float64(op.to.x) * gs,
+            gy - float64(op.to.y) * gs, xf)
         of lineTo:
-          p.lineTo(gx + float64(op.to.x) * gs, gy - float64(op.to.y) * gs,
-            xf)
+          p.lineTo(gx + float64(op.to.x) * gs,
+            gy - float64(op.to.y) * gs, xf)
         of quadraticTo:
           p.quadTo(gx + float64(op.qCtrl.x) * gs,
             gy - float64(op.qCtrl.y) * gs, gx + float64(op.qTo.x) * gs,
@@ -1750,12 +1814,17 @@ proc appendDeco*(p: var Path, xf: Xform, lay: TextLayout, x, y: float64,
         p.rect(x + x0, sy, x1 - x0, t, xf)
 
 proc appendLayout*(p: var Path, xf: Xform, lay: TextLayout, x, y: float64,
-    ha: TextHAlign, va: TextVAlign) =
+    ha: TextHAlign, va: TextVAlign, gridFit = false) =
   ## Emit the laid-out glyph outlines as path verbs (transform captured
   ## per verb, like all `Path` input). Glyphs without outlines advance
   ## the pen but emit nothing. Fallback glyphs draw with their own
   ## shaper at the layout size over their own upem. Inline boxes are
-  ## skipped (drawn separately by the canvas paint path).
+  ## skipped (drawn separately by the canvas paint path). Outlines
+  ## render unhinted (merenda/figdraw model); shaping positions,
+  ## advances and clusters stay exactly as harfnim produced. `gridFit`
+  ## is a no-op kept for API compatibility — define `nvgHinted` at
+  ## compile time to route paint through harfnim's Latin autohinter
+  ## (see `hintfit`) instead.
   if lay.lines.len == 0:
     return
   let dy = valignShift(lay, ha, va)
@@ -1768,22 +1837,36 @@ proc appendLayout*(p: var Path, xf: Xform, lay: TextLayout, x, y: float64,
       let gf = if g.font != nil: g.font else: lay.font
       if gf == nil:
         continue
-      var ops: seq[DrawOp] = @[]
       var sf = gf.shaper
-      if not sf.drawGlyph(newGlyphId(g.gid),
-          proc(op: DrawOp) = ops.add(op)):
-        continue
       let gs = (if g.size > 0.0: g.size else: lay.sizePx) / gf.upem
       let gx = ox + g.x
       let gy = oy + g.y
+      var usedHint = false
+      when defined(nvgHinted):
+        let gsize = if g.size > 0.0: g.size else: lay.sizePx
+        let sm =
+          if gridFit: snapFitXform(xf)
+          else: (false, 1.0, 1.0)
+        if gridFit and sm.ok:
+          let hr = tryHintGlyph(sf, g.gid, gsize, sm.sx, sm.sy)
+          if hr.ok and hr.contours.len > 0:
+            p.appendHintedContours(xf, gx, gy, sm.sx, sm.sy,
+              hr.contours)
+            usedHint = true
+      if usedHint:
+        continue
+      var ops: seq[DrawOp] = @[]
+      if not sf.drawGlyph(newGlyphId(g.gid),
+          proc(op: DrawOp) = ops.add(op)):
+        continue
       for op in ops:
         case op.kind
         of moveTo:
-          p.moveTo(gx + float64(op.to.x) * gs, gy - float64(op.to.y) * gs,
-            xf)
+          p.moveTo(gx + float64(op.to.x) * gs,
+            gy - float64(op.to.y) * gs, xf)
         of lineTo:
-          p.lineTo(gx + float64(op.to.x) * gs, gy - float64(op.to.y) * gs,
-            xf)
+          p.lineTo(gx + float64(op.to.x) * gs,
+            gy - float64(op.to.y) * gs, xf)
         of quadraticTo:
           p.quadTo(gx + float64(op.qCtrl.x) * gs,
             gy - float64(op.qCtrl.y) * gs, gx + float64(op.qTo.x) * gs,

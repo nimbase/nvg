@@ -495,7 +495,7 @@ proc widestAdvance(lay: TextLayout): float64 =
 
 proc paintGroup(c: Canvas, lay: TextLayout, x, y: float64,
     ha: TextHAlign, va: TextVAlign, strokeMode: bool, wantColor: bool,
-    color: Color)
+    color: Color, gridFit = false)
 
 proc paintBoxes(c: Canvas, lay: TextLayout, x, y: float64,
     ha: TextHAlign, va: TextVAlign, wantColor: bool, color: Color) =
@@ -555,7 +555,8 @@ proc paintBoxes(c: Canvas, lay: TextLayout, x, y: float64,
           c.shapeAA, st.compOp, frNonZero)
 
 proc paintLayout(c: Canvas, lay: TextLayout, x, y: float64,
-    ha: TextHAlign, va: TextVAlign, strokeMode: bool) =
+    ha: TextHAlign, va: TextVAlign, strokeMode: bool,
+    gridFit = false) =
   var cols: seq[Color] = @[]
   for line in lay.lines:
     for g in line.glyphs:
@@ -569,22 +570,22 @@ proc paintLayout(c: Canvas, lay: TextLayout, x, y: float64,
           cols.add(g.color)
   if cols.len == 0:
     c.paintGroup(lay, x, y, ha, va, strokeMode, false,
-      rgbf(0, 0, 0))
+      rgbf(0, 0, 0), gridFit)
     c.paintBoxes(lay, x, y, ha, va, false, rgbf(0, 0, 0))
   else:
     c.paintGroup(lay, x, y, ha, va, strokeMode, false,
-      rgbf(0, 0, 0))
+      rgbf(0, 0, 0), gridFit)
     c.paintBoxes(lay, x, y, ha, va, false, rgbf(0, 0, 0))
     for col in cols:
-      c.paintGroup(lay, x, y, ha, va, strokeMode, true, col)
+      c.paintGroup(lay, x, y, ha, va, strokeMode, true, col, gridFit)
       c.paintBoxes(lay, x, y, ha, va, true, col)
 
 proc paintGroup(c: Canvas, lay: TextLayout, x, y: float64,
     ha: TextHAlign, va: TextVAlign, strokeMode: bool, wantColor: bool,
-    color: Color) =
+    color: Color, gridFit = false) =
   var p = Path()
   p.appendLayoutSpan(c.states[^1].xform, lay, x, y, ha, va, wantColor,
-    color)
+    color, gridFit)
   let polys = p.flatten(c.tessTol, DefaultDistTol)
   if polys.len == 0:
     return
@@ -628,12 +629,15 @@ proc fillText*(c: Canvas, font: TextFont, size: float64, x, y: float64,
     s: string, ha = thaLeft, va = tvaBaseline, letterSpacing = 0.0,
     lineHeightMul = 1.2, lineHeightPx = 0.0,
     features: openArray[Feature] = [],
-    fallbacks: openArray[TextFont] = []): float64 =
+    fallbacks: openArray[TextFont] = [], gridFit = false): float64 =
   ## Stateless overload: explicit font and style, canvas state untouched.
   ## `lineHeightPx > 0` overrides the multiplier with an absolute step.
+  ## `gridFit` is a no-op kept for API compatibility (outlines render
+  ## unhinted; define `nvgHinted` to hint instead); bounds stay layout
+  ## metrics.
   let lay = layoutText(font, size, s, letterSpacing, lineHeightMul,
     features, lineHeightPx, fallbacks)
-  c.paintLayout(lay, x, y, ha, va, false)
+  c.paintLayout(lay, x, y, ha, va, false, gridFit)
   widestAdvance(lay)
 
 proc strokeText*(c: Canvas, x, y: float64, s: string,
@@ -651,11 +655,13 @@ proc strokeText*(c: Canvas, font: TextFont, size: float64, x, y: float64,
     s: string, ha = thaLeft, va = tvaBaseline, letterSpacing = 0.0,
     lineHeightMul = 1.2, lineHeightPx = 0.0,
     features: openArray[Feature] = [],
-    fallbacks: openArray[TextFont] = []): float64 =
-  ## Stateless overload of `strokeText`.
+    fallbacks: openArray[TextFont] = [], gridFit = false): float64 =
+  ## Stateless overload of `strokeText`. `gridFit` is a no-op kept for
+  ## API compatibility (outlines render unhinted; define `nvgHinted`
+  ## to hint instead).
   let lay = layoutText(font, size, s, letterSpacing, lineHeightMul,
     features, lineHeightPx, fallbacks)
-  c.paintLayout(lay, x, y, ha, va, true)
+  c.paintLayout(lay, x, y, ha, va, true, gridFit)
   widestAdvance(lay)
 
 proc textBounds*(c: Canvas, x, y: float64, s: string,
