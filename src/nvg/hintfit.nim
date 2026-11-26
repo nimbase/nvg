@@ -7,11 +7,16 @@
 ## (positions, advances, clusters) is never touched.
 ##
 ## With `-d:nvgHinted`, `appendLayout` with gridFit routes each glyph
-## through harfnim's skrifa-ported Latin autohinter (`tryHintGlyph`
-## below): outline analysis, blue zones and edge fitting in 26.6 device
-## pixels, placed at the shaped pen with advances unchanged. Normal
-## target at display sizes (>= 20px), Light (vertical-only) below.
-## Rotated/skewed/non-uniform transforms fall back to raw.
+## through harfnim's TrueType interpreter when the font carries bytecode
+## (`tryHintGlyph` below): fpgm runs once, prep runs per size, and each
+## glyph program executes against per-glyph scratch state. Fonts that
+## disable hinting for the size (prep INSTCTRL / gasp) emit raw; fonts
+## without bytecode fall back to the skrifa-ported Latin autohinter.
+## Outline analysis, blue zones and edge fitting in 26.6 device pixels
+## for the fallback live in harfnim; nvg only places the hinted 26.6
+## device points at the shaped pen. Normal target at display sizes
+## (>= 20px), Light (vertical-only) below. Rotated/skewed/non-uniform
+## transforms fall back to raw.
 ## The legacy pairing fitter (`fitGlyphPoints`) stays for the synthetic
 ## split-stem unit only and is not used in production either way.
 ##
@@ -434,12 +439,14 @@ proc fitGlyphPoints*(ops: openArray[DrawOp], gx, gy, gs: float64,
 # hinted 26.6 device points at the shaped pen. Advances and clusters
 # stay exactly harfnim's.
 
-proc hintTargetForSize*(sizePx: float64): Target =
+proc hintTargetForSize*(ppemPx: float64): Target =
   ## Display sizes get full Normal hinting on both axes; UI sizes get
   ## Light (vertical only, no stem adjust) so baselines/x-heights sharpen
-  ## without distorting small outlines. Paint-only placement always:
+  ## without distorting small outlines. Takes device pixels (ppem), not
+  ## user size, so a 13pt glyph on a 2x backing (26 device px) still gets
+  ## full Normal hinting. Paint-only placement always:
   ## advances and pen phase never move, so layout stays bit-identical.
-  if sizePx >= 20.0:
+  if ppemPx >= 20.0:
     smoothTarget(smNormal, true, false)
   else:
     smoothTarget(smLight, true, false)
@@ -459,7 +466,17 @@ proc tryHintGlyph*(shaper: ShaperFont, gid: uint32, sizePx: float64,
   let ppem = float32(sizePx * abs(sx))
   if ppem < 4.0:
     return (false, @[])
-  hintGlyph(shaper, gid, ppem, hintTargetForSize(sizePx))
+  let target = hintTargetForSize(float64(ppem))
+  # Bytecode fonts run their own hints first (interpreter state is
+  # cached per size in harfnim): grid-fitted output when enabled,
+  # raw emission when the font disables hinting for the size, and
+  # the Latin autohinter below when the font carries no bytecode.
+  let thr = hintGlyphTT(shaper, gid, float64(ppem), target)
+  if thr.status == tsOk and thr.contours.len > 0:
+    return (true, thr.contours)
+  if thr.status == tsOff:
+    return (false, @[])
+  hintGlyph(shaper, gid, ppem, target)
 
 proc hintedUserOffset*(hx, hy: int32, sx, sy: float64): tuple[dx, dy: float64] =
   ## 26.6 device offsets (y-up) to user offsets (y-down).

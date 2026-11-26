@@ -1623,46 +1623,76 @@ proc sameColor*(a, b: Color): bool =
 
 proc appendHintedContours(p: var Path, xf: Xform, gx, gy,
     sx, sy: float64, contours: seq[HintedContour]) =
-  ## Replay harfnim-hinted 26.6 device contours (y-up) as user-space verbs.
-  ## Mirrors `replayOutline` (line/quad/cubic reconstruction) with the pen
-  ## flip (`gy - hy/sy`) so hinted ink lands on the shaped pen.
+  ## Replay harfnim-hinted 26.6 device contours (y-up, raw file point
+  ## numbering) as user-space verbs. Mirrors harfnim `emitContour`:
+  ## consecutive off-curve points imply an on-curve midpoint split into
+  ## two quadratics, and a contour starting/ending off-curve starts at
+  ## the implied midpoint. The old cubic branch distorted every such
+  ## curve; hinted points must round-trip through the same quadratic
+  ## topology as the raw `drawGlyph` path.
+  template emitXY(hx, hy: int32, ex, ey: var float64) =
+    let (odx, ody) = hintedUserOffset(hx, hy, sx, sy)
+    ex = gx + odx
+    ey = gy + ody
+  template mid26(a, b: int32): int32 =
+    (a + b) div 2
   for c in contours:
-    if c.pts.len == 0:
+    let n = c.pts.len
+    if n == 0:
       continue
-    let f = c.pts[0]
-    let (fdx, fdy) = hintedUserOffset(f.x, f.y, sx, sy)
-    p.moveTo(gx + fdx, gy + fdy, xf)
-    var i = 1
-    while i < c.pts.len:
-      if c.pts[i].onCurve:
-        let (dx, dy) = hintedUserOffset(c.pts[i].x, c.pts[i].y,
-          sx, sy)
-        p.lineTo(gx + dx, gy + dy, xf)
-        inc i
-      elif i + 1 < c.pts.len and not c.pts[i + 1].onCurve and
-          i + 2 < c.pts.len and c.pts[i + 2].onCurve:
-        let (d1x, d1y) = hintedUserOffset(c.pts[i].x, c.pts[i].y,
-          sx, sy)
-        let (d2x, d2y) = hintedUserOffset(c.pts[i + 1].x,
-          c.pts[i + 1].y, sx, sy)
-        let (d3x, d3y) = hintedUserOffset(c.pts[i + 2].x,
-          c.pts[i + 2].y, sx, sy)
-        p.bezierTo(gx + d1x, gy + d1y, gx + d2x, gy + d2y,
-          gx + d3x, gy + d3y, xf)
-        i += 3
-      else:
-        let (dcx, dcy) = hintedUserOffset(c.pts[i].x, c.pts[i].y,
-          sx, sy)
-        var nx, ny: int32
-        if i + 1 < c.pts.len:
-          nx = c.pts[i + 1].x
-          ny = c.pts[i + 1].y
+    var sx26, sy26: int32
+    var visit: seq[int] = @[]
+    if c.pts[0].onCurve:
+      sx26 = c.pts[0].x
+      sy26 = c.pts[0].y
+      for i in 1 ..< n:
+        visit.add(i)
+    elif c.pts[n - 1].onCurve:
+      sx26 = c.pts[n - 1].x
+      sy26 = c.pts[n - 1].y
+      for i in 0 ..< n - 1:
+        visit.add(i)
+    else:
+      sx26 = mid26(c.pts[n - 1].x, c.pts[0].x)
+      sy26 = mid26(c.pts[n - 1].y, c.pts[0].y)
+      for i in 0 ..< n:
+        visit.add(i)
+    var ex, ey: float64
+    emitXY(sx26, sy26, ex, ey)
+    p.moveTo(ex, ey, xf)
+    var px, py: int32
+    var pending = false
+    for vi in visit:
+      let pt = c.pts[vi]
+      if pt.onCurve:
+        if pending:
+          var cx, cy, qx, qy: float64
+          emitXY(px, py, cx, cy)
+          emitXY(pt.x, pt.y, qx, qy)
+          p.quadTo(cx, cy, qx, qy, xf)
+          pending = false
         else:
-          nx = c.pts[0].x
-          ny = c.pts[0].y
-        let (dnx, dny) = hintedUserOffset(nx, ny, sx, sy)
-        p.quadTo(gx + dcx, gy + dcy, gx + dnx, gy + dny, xf)
-        i += 2
+          var lx, ly: float64
+          emitXY(pt.x, pt.y, lx, ly)
+          p.lineTo(lx, ly, xf)
+      else:
+        if pending:
+          let mx = mid26(px, pt.x)
+          let my = mid26(py, pt.y)
+          var cx, cy, qx, qy: float64
+          emitXY(px, py, cx, cy)
+          emitXY(mx, my, qx, qy)
+          p.quadTo(cx, cy, qx, qy, xf)
+          px = pt.x
+          py = pt.y
+        else:
+          px = pt.x
+          py = pt.y
+          pending = true
+    if pending:
+      var cx, cy: float64
+      emitXY(px, py, cx, cy)
+      p.quadTo(cx, cy, ex, ey, xf)
     p.closePath()
 
 proc appendLayoutSpan*(p: var Path, xf: Xform, lay: TextLayout, x, y: float64,
