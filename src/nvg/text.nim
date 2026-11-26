@@ -1621,7 +1621,7 @@ proc ellipsizeLine*(font: TextFont, sizePx: float64, line: string,
 proc sameColor*(a, b: Color): bool =
   a.r == b.r and a.g == b.g and a.b == b.b and a.a == b.a
 
-proc appendHintedContours(p: var Path, xf: Xform, gx, gy,
+proc appendHintedContours*(p: var Path, xf: Xform, gx, gy,
     sx, sy: float64, contours: seq[HintedContour]) =
   ## Replay harfnim-hinted 26.6 device contours (y-up, raw file point
   ## numbering) as user-space verbs. Mirrors harfnim `emitContour`:
