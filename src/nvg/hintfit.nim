@@ -7,11 +7,15 @@
 ## (positions, advances, clusters) is never touched.
 ##
 ## With `-d:nvgHinted`, `appendLayout` with gridFit routes each glyph
-## through harfnim's TrueType interpreter when the font carries bytecode
-## (`tryHintGlyph` below): fpgm runs once, prep runs per size, and each
-## glyph program executes against per-glyph scratch state. Fonts that
-## disable hinting for the size (prep INSTCTRL / gasp) emit raw; fonts
-## without bytecode fall back to the skrifa-ported Latin autohinter.
+## through harfnim's hinter at its device ppem (`tryHintGlyph` below):
+## display sizes (Normal target, >= 20 device px) run the font's own
+## TrueType bytecode when present (fpgm once, prep per size, per-glyph
+## scratch state); small sizes (Light target) use the vertical-only
+## Latin autohinter even for bytecode fonts, since interpreter
+## quantization renders crunchy under grayscale AA at those sizes.
+## Fonts that disable hinting for the size (prep INSTCTRL / gasp) emit
+## raw; fonts without bytecode fall back to the autohinter at all
+## sizes.
 ## Outline analysis, blue zones and edge fitting in 26.6 device pixels
 ## for the fallback live in harfnim; nvg only places the hinted 26.6
 ## device points at the shaped pen. Normal target at display sizes
@@ -467,15 +471,19 @@ proc tryHintGlyph*(shaper: ShaperFont, gid: uint32, sizePx: float64,
   if ppem < 4.0:
     return (false, @[])
   let target = hintTargetForSize(float64(ppem))
-  # Bytecode fonts run their own hints first (interpreter state is
-  # cached per size in harfnim): grid-fitted output when enabled,
-  # raw emission when the font disables hinting for the size, and
-  # the Latin autohinter below when the font carries no bytecode.
-  let thr = hintGlyphTT(shaper, gid, float64(ppem), target)
-  if thr.status == tsOk and thr.contours.len > 0:
-    return (true, thr.contours)
-  if thr.status == tsOff:
-    return (false, @[])
+  # Small device sizes stay smooth: the bytecode interpreter quantizes
+  # for monochrome grids and renders crunchy under grayscale AA at
+  # these sizes (platform renderers ignore bytecode for small text for
+  # the same reason). The interpreter runs only for Normal targets
+  # (display sizes); Light sizes use the vertical-only autohinter even
+  # when the font carries bytecode. A font that disables hinting for
+  # the size (prep INSTCTRL / gasp) still emits raw.
+  if not target.isLight():
+    let thr = hintGlyphTT(shaper, gid, float64(ppem), target)
+    if thr.status == tsOk and thr.contours.len > 0:
+      return (true, thr.contours)
+    if thr.status == tsOff:
+      return (false, @[])
   hintGlyph(shaper, gid, ppem, target)
 
 proc hintedUserOffset*(hx, hy: int32, sx, sy: float64): tuple[dx, dy: float64] =
