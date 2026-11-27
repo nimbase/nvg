@@ -12,20 +12,6 @@
 ## same offsets (the `sizeof` asserts catch size but NOT field drift, so
 ## keep explicit `_pad` members — see `BoxP`/`PatP`). A misaligned
 ## `float4` silently reads zeros (M6 lesson).
-##
-## Environment notes (AMD RX 570, macOS Sonoma), verified by throwaway
-## ObjC probes before this file existed:
-## - `MTLCreateSystemDefaultDevice` returns nil while
-##   `MTLCopyAllDevices` yields the RX 570; the bridge picks device 0.
-## - GPU writes to Metal *textures* never land here (render-pass clear,
-##   pipeline draws, blit-to-texture, and compute `texture.write` all
-##   complete without error yet read back zeros), while compute writes
-##   to *buffers* and compute texture *reads* work. M0-M1 therefore
-##   target buffers only; the vertex/fragment render-pipeline path is
-##   written later and verified on real hardware.
-## - `close` is deterministic but optional: the `=destroy` hook on
-##   `MetalCtx` releases device resources when the last reference
-##   drops (tests still `defer: close` for determinism).
 
 when defined(macosx):
   {.compile: "metal_bridge.m".}
