@@ -1,0 +1,36 @@
+nimTitle	jitctx	nvg/backends/jitctx.html	module nvg/backends/jitctx		0
+nim	SolidRowFn	nvg/backends/jitctx.html#SolidRowFn	type SolidRowFn		14
+nim	LinearRowFn	nvg/backends/jitctx.html#LinearRowFn	type LinearRowFn		17
+nim	SolidCtx	nvg/backends/jitctx.html#SolidCtx	object SolidCtx		21
+nim	LinearCtx	nvg/backends/jitctx.html#LinearCtx	object LinearCtx		26
+nim	ensureDivTable	nvg/backends/jitctx.html#ensureDivTable	proc ensureDivTable()		41
+nim	divTablePtr	nvg/backends/jitctx.html#divTablePtr	proc divTablePtr(): pointer		49
+nim	bakeSolidCtx	nvg/backends/jitctx.html#bakeSolidCtx,Color,float64	proc bakeSolidCtx(src: Color; alpha: float64): SolidCtx		53
+nim	bakeLinearCtx	nvg/backends/jitctx.html#bakeLinearCtx,Paint,float64	proc bakeLinearCtx(p: Paint; alpha: float64): LinearCtx		61
+nim	linearSkippable	nvg/backends/jitctx.html#linearSkippable,LinearCtx	proc linearSkippable(ctx: LinearCtx): bool		84
+nim	RadialRowFn	nvg/backends/jitctx.html#RadialRowFn	type RadialRowFn		92
+nim	RadialCtx	nvg/backends/jitctx.html#RadialCtx	object RadialCtx		96
+nim	bakeRadialCtx	nvg/backends/jitctx.html#bakeRadialCtx,Paint,float64	proc bakeRadialCtx(p: Paint; alpha: float64): RadialCtx		109
+nim	radialSkippable	nvg/backends/jitctx.html#radialSkippable,RadialCtx	proc radialSkippable(ctx: RadialCtx): bool		126
+nim	BoxRowFn	nvg/backends/jitctx.html#BoxRowFn	type BoxRowFn		132
+nim	BoxCtx	nvg/backends/jitctx.html#BoxCtx	object BoxCtx		136
+nim	bakeBoxCtx	nvg/backends/jitctx.html#bakeBoxCtx,Paint,float64	proc bakeBoxCtx(p: Paint; alpha: float64): BoxCtx		152
+nim	boxSkippable	nvg/backends/jitctx.html#boxSkippable,BoxCtx	proc boxSkippable(ctx: BoxCtx): bool		172
+nim	PatternRowFn	nvg/backends/jitctx.html#PatternRowFn	type PatternRowFn		178
+nim	PatternCtx	nvg/backends/jitctx.html#PatternCtx	object PatternCtx		182
+nim	bakePatternCtx	nvg/backends/jitctx.html#bakePatternCtx,Paint,float64	proc bakePatternCtx(p: Paint; alpha: float64): PatternCtx		201
+nim	patternSkippable	nvg/backends/jitctx.html#patternSkippable,Paint,float64	proc patternSkippable(p: Paint; alpha: float64): bool		224
+nim	patternRunnable	nvg/backends/jitctx.html#patternRunnable,Paint	proc patternRunnable(p: Paint): bool		236
+nim	MultiLinearRowFn	nvg/backends/jitctx.html#MultiLinearRowFn	type MultiLinearRowFn		248
+nim	MultiLinearCtx	nvg/backends/jitctx.html#MultiLinearCtx	object MultiLinearCtx		253
+nim	MultiRadialRowFn	nvg/backends/jitctx.html#MultiRadialRowFn	type MultiRadialRowFn		268
+nim	MultiRadialCtx	nvg/backends/jitctx.html#MultiRadialCtx	object MultiRadialCtx		270
+nim	bakeMultiLinearCtx	nvg/backends/jitctx.html#bakeMultiLinearCtx,Paint,float64	proc bakeMultiLinearCtx(p: Paint; alpha: float64): MultiLinearCtx		283
+nim	bakeMultiRadialCtx	nvg/backends/jitctx.html#bakeMultiRadialCtx,Paint,float64	proc bakeMultiRadialCtx(p: Paint; alpha: float64): MultiRadialCtx		304
+nim	multiLinearSkippable	nvg/backends/jitctx.html#multiLinearSkippable,Paint,float64	proc multiLinearSkippable(p: Paint; alpha: float64): bool		316
+nim	multiRadialSkippable	nvg/backends/jitctx.html#multiRadialSkippable,Paint,float64	proc multiRadialSkippable(p: Paint; alpha: float64): bool		326
+nim	MultiBoxRowFn	nvg/backends/jitctx.html#MultiBoxRowFn	type MultiBoxRowFn		334
+nim	MultiBoxCtx	nvg/backends/jitctx.html#MultiBoxCtx	object MultiBoxCtx		339
+nim	bakeMultiBoxCtx	nvg/backends/jitctx.html#bakeMultiBoxCtx,Paint,float64	proc bakeMultiBoxCtx(p: Paint; alpha: float64): MultiBoxCtx		354
+nim	multiBoxSkippable	nvg/backends/jitctx.html#multiBoxSkippable,Paint,float64	proc multiBoxSkippable(p: Paint; alpha: float64): bool		369
+nim	PatternBilinearRowFn	nvg/backends/jitctx.html#PatternBilinearRowFn	type PatternBilinearRowFn		379

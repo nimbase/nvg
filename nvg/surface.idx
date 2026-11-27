@@ -1,0 +1,33 @@
+nimTitle	surface	nvg/surface.html	module nvg/surface		0
+nim	Surface	nvg/surface.html#Surface	type Surface		15
+nim	newSurface	nvg/surface.html#newSurface,int,int	proc newSurface(w, h: int): Surface		19
+nim	inBounds	nvg/surface.html#inBounds,Surface,int,int	proc inBounds(s: Surface; x, y: int): bool		24
+nim	clear	nvg/surface.html#clear,Surface,Color	proc clear(s: Surface; c: Color)		27
+nim	getPixel	nvg/surface.html#getPixel,Surface,int,int	proc getPixel(s: Surface; x, y: int): Color		37
+nim	setPixel	nvg/surface.html#setPixel,Surface,int,int,Color	proc setPixel(s: Surface; x, y: int; c: Color)		43
+nim	blendPixel	nvg/surface.html#blendPixel,Surface,int,int,Color,float	proc blendPixel(s: Surface; x, y: int; src: Color; coverage = 1.0; op = coSourceOver)		52
+nim	deflateFixed	nvg/surface.html#deflateFixed,openArray[uint8]	proc deflateFixed(data: openArray[uint8]): seq[uint8]		315
+nim	filterScanlines	nvg/surface.html#filterScanlines,Surface	proc filterScanlines(s: Surface): seq[uint8]		400
+nim	encodePng	nvg/surface.html#encodePng,Surface	proc encodePng(s: Surface): seq[uint8]		485
+nim	savePng	nvg/surface.html#savePng,Surface,string	proc savePng(s: Surface; path: string)		508
+nim	boxBlur	nvg/surface.html#boxBlur,Surface,int	proc boxBlur(s: Surface; radius: int)		515
+nim	boxWidthsForSigma	nvg/surface.html#boxWidthsForSigma,float64,int	proc boxWidthsForSigma(sigma: float64; boxes = 3): seq[int]		597
+nim	gaussianBlur	nvg/surface.html#gaussianBlur,Surface,float64,int	proc gaussianBlur(s: Surface; sigma: float64; boxes = 3)		620
+nim	unsharpMask	nvg/surface.html#unsharpMask,Surface,int,float64	proc unsharpMask(s: Surface; radius: int; amount: float64)		627
+nim	mosaic	nvg/surface.html#mosaic,Surface,int	proc mosaic(s: Surface; cell: int)		660
+nim	nkUniform	nvg/surface.html#nkUniform	NoiseKind.nkUniform		701
+nim	nkGaussian	nvg/surface.html#nkGaussian	NoiseKind.nkGaussian		701
+nim	NoiseKind	nvg/surface.html#NoiseKind	enum NoiseKind		701
+nim	hashPixel	nvg/surface.html#hashPixel,int32,int32,uint32,uint32	proc hashPixel(x, y: int32; seed, salt: uint32): uint32		711
+nim	noiseAmp	nvg/surface.html#noiseAmp,float64	proc noiseAmp(amount: float64): int		729
+nim	monoNoise	nvg/surface.html#monoNoise,Surface,float64,uint32,NoiseKind	proc monoNoise(s: Surface; amount: float64; seed: uint32 = 0;\n          kind: NoiseKind = nkUniform)		735
+nim	colorNoise	nvg/surface.html#colorNoise,Surface,float64,uint32,NoiseKind	proc colorNoise(s: Surface; amount: float64; seed: uint32 = 0;\n           kind: NoiseKind = nkUniform)		764
+nim	sampleBilinearClamp	nvg/surface.html#sampleBilinearClamp,openArray[uint8],int,int,float64,float64	proc sampleBilinearClamp(px: openArray[uint8]; w, h: int; sx, sy: float64): tuple[\n    r, g, b, a: int]		793
+nim	ripple	nvg/surface.html#ripple,Surface,float64,float64,float	proc ripple(s: Surface; amp, period: float64; phase = 0.0)		824
+nim	swirl	nvg/surface.html#swirl,Surface,float64,float64,float64,float64	proc swirl(s: Surface; cx, cy, radius, angle: float64)		845
+nim	valueNoise	nvg/surface.html#valueNoise,float64,float64,uint32	proc valueNoise(x, y: float64; seed: uint32): float64		883
+nim	fbm	nvg/surface.html#fbm,float64,float64,float64,int,uint32	proc fbm(x, y, freq: float64; octaves: int; seed: uint32): float64		899
+nim	turbulence	nvg/surface.html#turbulence,Surface,float64,int,uint32	proc turbulence(s: Surface; scale: float64; octaves = 4; seed: uint32 = 0)		917
+nim	domainWarp	nvg/surface.html#domainWarp,Surface,float64,float64,int,uint32	proc domainWarp(s: Surface; scale, warpAmp: float64; octaves = 4; seed: uint32 = 0)		934
+nim	motionBlur	nvg/surface.html#motionBlur,Surface,float64,float64,int	proc motionBlur(s: Surface; directionDeg, length: float64; taps = 9)		960
+nim	dominantColors	nvg/surface.html#dominantColors,Surface,int	proc dominantColors(s: Surface; n: int): seq[Color]		1003

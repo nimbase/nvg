@@ -1,0 +1,33 @@
+nimTitle	path	nvg/path.html	module nvg/path		0
+nim	Kappa90	nvg/path.html#Kappa90	const Kappa90		15
+nim	DefaultTessTol	nvg/path.html#DefaultTessTol	const DefaultTessTol		16
+nim	DefaultDistTol	nvg/path.html#DefaultDistTol	const DefaultDistTol		17
+nim	pcMoveTo	nvg/path.html#pcMoveTo	CommandKind.pcMoveTo		20
+nim	pcLineTo	nvg/path.html#pcLineTo	CommandKind.pcLineTo		20
+nim	pcCubicTo	nvg/path.html#pcCubicTo	CommandKind.pcCubicTo		20
+nim	pcClose	nvg/path.html#pcClose	CommandKind.pcClose		20
+nim	pcWinding	nvg/path.html#pcWinding	CommandKind.pcWinding		20
+nim	CommandKind	nvg/path.html#CommandKind	enum CommandKind		20
+nim	Command	nvg/path.html#Command	object Command		27
+nim	SubPoly	nvg/path.html#SubPoly	object SubPoly		38
+nim	Path	nvg/path.html#Path	object Path		47
+nim	clear	nvg/path.html#clear,Path	proc clear(p: var Path)		52
+nim	appendWinding	nvg/path.html#appendWinding,Path,Winding	proc appendWinding(p: var Path; w: Winding)		57
+nim	moveTo	nvg/path.html#moveTo,Path,float64,float64,Xform	proc moveTo(p: var Path; x, y: float64; xf: Xform)		60
+nim	lineTo	nvg/path.html#lineTo,Path,float64,float64,Xform	proc lineTo(p: var Path; x, y: float64; xf: Xform)		66
+nim	bezierTo	nvg/path.html#bezierTo,Path,float64,float64,float64,float64,float64,float64,Xform	proc bezierTo(p: var Path; c1x, c1y, c2x, c2y, x, y: float64; xf: Xform)		75
+nim	quadTo	nvg/path.html#quadTo,Path,float64,float64,float64,float64,Xform	proc quadTo(p: var Path; cx, cy, x, y: float64; xf: Xform)		86
+nim	closePath	nvg/path.html#closePath,Path	proc closePath(p: var Path)		100
+nim	sgn	nvg/path.html#sgn,float64	proc sgn(v: float64): float64		103
+nim	distPtSegSq	nvg/path.html#distPtSegSq,float64,float64,float64,float64,float64,float64	proc distPtSegSq(px, py, ax, ay, bx, by: float64): float64		106
+nim	rect	nvg/path.html#rect,Path,float64,float64,float64,float64,Xform	proc rect(p: var Path; x, y, w, h: float64; xf: Xform)		121
+nim	roundedRectVarying	nvg/path.html#roundedRectVarying,Path,float64,float64,float64,float64,float64,float64,float64,float64,Xform	proc roundedRectVarying(p: var Path; x, y, w, h: float64; radTopLeft, radTopRight,\n    radBottomRight, radBottomLeft: float64; xf: Xform)		128
+nim	roundedRect	nvg/path.html#roundedRect,Path,float64,float64,float64,float64,float64,Xform	proc roundedRect(p: var Path; x, y, w, h, r: float64; xf: Xform)		165
+nim	ellipse	nvg/path.html#ellipse,Path,float64,float64,float64,float64,Xform	proc ellipse(p: var Path; cx, cy, rx, ry: float64; xf: Xform)		168
+nim	circle	nvg/path.html#circle,Path,float64,float64,float64,Xform	proc circle(p: var Path; cx, cy, r: float64; xf: Xform)		179
+nim	polygon	nvg/path.html#polygon,Path,float64,float64,float64,int,float64,Xform,float	proc polygon(p: var Path; cx, cy, radius: float64; n: int; rotation: float64;\n        xf: Xform; roundness = 0.0)		229
+nim	star	nvg/path.html#star,Path,float64,float64,float64,float64,int,float64,Xform,float,float	proc star(p: var Path; cx, cy, outerR, innerR: float64; n: int; rotation: float64;\n     xf: Xform; outerRound = 0.0; innerRound = 0.0)		242
+nim	arc	nvg/path.html#arc,Path,float64,float64,float64,float64,float64,Winding,Xform	proc arc(p: var Path; cx, cy, r, a0, a1: float64; dir: Winding; xf: Xform)		264
+nim	arcTo	nvg/path.html#arcTo,Path,float64,float64,float64,float64,float64,Xform	proc arcTo(p: var Path; x1, y1, x2, y2, radius: float64; xf: Xform)		317
+nim	flatten	nvg/path.html#flatten,Path	proc flatten(p: Path; tessTol = DefaultTessTol; distTol = DefaultDistTol): seq[\n    SubPoly]		399
+nim	flattenBounds	nvg/path.html#flattenBounds,seq[SubPoly]	proc flattenBounds(polys: seq[SubPoly]): tuple[x0, y0, x1, y1: float64]		463

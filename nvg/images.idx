@@ -1,0 +1,13 @@
+nimTitle	images	nvg/images.html	module nvg/images		0
+nim	ifRepeatX	nvg/images.html#ifRepeatX	ImageFlag.ifRepeatX		16
+nim	ifRepeatY	nvg/images.html#ifRepeatY	ImageFlag.ifRepeatY		16
+nim	ifFlipY	nvg/images.html#ifFlipY	ImageFlag.ifFlipY		16
+nim	ifPremultiplied	nvg/images.html#ifPremultiplied	ImageFlag.ifPremultiplied		16
+nim	ifNearest	nvg/images.html#ifNearest	ImageFlag.ifNearest		16
+nim	ImageFlag	nvg/images.html#ImageFlag	enum ImageFlag		16
+nim	Image	nvg/images.html#Image	type Image		23
+nim	newImage	nvg/images.html#newImage,int,int,set[ImageFlag],openArray[uint8]	proc newImage(w, h: int; flags: set[ImageFlag]; data: openArray[uint8]): Image		94
+nim	update	nvg/images.html#update,Image,openArray[uint8]	proc update(img: Image; data: openArray[uint8]): bool		123
+nim	mipFor	nvg/images.html#mipFor,Image,int	proc mipFor(img: Image; lod: int): Image		147
+nim	lodFor	nvg/images.html#lodFor,Image,float64	proc lodFor(img: Image; tpp: float64): int		154
+nim	sampleImage	nvg/images.html#sampleImage,Image,float64,float64	proc sampleImage(img: Image; u, v: float64): Color		173

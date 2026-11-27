@@ -1,0 +1,59 @@
+nimTitle	types	nvg/types.html	module nvg/types		0
+nim	Pt	nvg/types.html#Pt	object Pt		9
+nim	Rect	nvg/types.html#Rect	object Rect		12
+nim	Xform	nvg/types.html#Xform	type Xform		15
+nim	Color	nvg/types.html#Color	object Color		19
+nim	lcButt	nvg/types.html#lcButt	LineCap.lcButt		22
+nim	lcRound	nvg/types.html#lcRound	LineCap.lcRound		22
+nim	lcSquare	nvg/types.html#lcSquare	LineCap.lcSquare		22
+nim	LineCap	nvg/types.html#LineCap	enum LineCap		22
+nim	ljMiter	nvg/types.html#ljMiter	LineJoin.ljMiter		27
+nim	ljRound	nvg/types.html#ljRound	LineJoin.ljRound		27
+nim	ljBevel	nvg/types.html#ljBevel	LineJoin.ljBevel		27
+nim	LineJoin	nvg/types.html#LineJoin	enum LineJoin		27
+nim	frEvenOdd	nvg/types.html#frEvenOdd	FillRule.frEvenOdd		32
+nim	frNonZero	nvg/types.html#frNonZero	FillRule.frNonZero		32
+nim	FillRule	nvg/types.html#FillRule	enum FillRule		32
+nim	wCCW	nvg/types.html#wCCW	Winding.wCCW		36
+nim	wCW	nvg/types.html#wCW	Winding.wCW		36
+nim	Winding	nvg/types.html#Winding	enum Winding		36
+nim	coSourceOver	nvg/types.html#coSourceOver	CompOp.coSourceOver		40
+nim	coSourceIn	nvg/types.html#coSourceIn	CompOp.coSourceIn		40
+nim	coSourceOut	nvg/types.html#coSourceOut	CompOp.coSourceOut		40
+nim	coAtop	nvg/types.html#coAtop	CompOp.coAtop		40
+nim	coDestinationOver	nvg/types.html#coDestinationOver	CompOp.coDestinationOver		40
+nim	coDestinationIn	nvg/types.html#coDestinationIn	CompOp.coDestinationIn		40
+nim	coDestinationOut	nvg/types.html#coDestinationOut	CompOp.coDestinationOut		40
+nim	coDestinationAtop	nvg/types.html#coDestinationAtop	CompOp.coDestinationAtop		40
+nim	coLighter	nvg/types.html#coLighter	CompOp.coLighter		40
+nim	coCopy	nvg/types.html#coCopy	CompOp.coCopy		40
+nim	coXor	nvg/types.html#coXor	CompOp.coXor		40
+nim	coMultiply	nvg/types.html#coMultiply	CompOp.coMultiply		40
+nim	coScreen	nvg/types.html#coScreen	CompOp.coScreen		40
+nim	coOverlay	nvg/types.html#coOverlay	CompOp.coOverlay		40
+nim	coDarken	nvg/types.html#coDarken	CompOp.coDarken		40
+nim	coLighten	nvg/types.html#coLighten	CompOp.coLighten		40
+nim	coColorDodge	nvg/types.html#coColorDodge	CompOp.coColorDodge		40
+nim	coColorBurn	nvg/types.html#coColorBurn	CompOp.coColorBurn		40
+nim	coHardLight	nvg/types.html#coHardLight	CompOp.coHardLight		40
+nim	coSoftLight	nvg/types.html#coSoftLight	CompOp.coSoftLight		40
+nim	coDifference	nvg/types.html#coDifference	CompOp.coDifference		40
+nim	coExclusion	nvg/types.html#coExclusion	CompOp.coExclusion		40
+nim	coHue	nvg/types.html#coHue	CompOp.coHue		40
+nim	coSaturation	nvg/types.html#coSaturation	CompOp.coSaturation		40
+nim	coColor	nvg/types.html#coColor	CompOp.coColor		40
+nim	coLuminosity	nvg/types.html#coLuminosity	CompOp.coLuminosity		40
+nim	CompOp	nvg/types.html#CompOp	enum CompOp		40
+nim	Clip	nvg/types.html#Clip	object Clip		75
+nim	pt	nvg/types.html#pt,float64,float64	proc pt(x, y: float64): Pt		79
+nim	rect	nvg/types.html#rect,float64,float64,float64,float64	proc rect(x, y, w, h: float64): Rect		81
+nim	rectBounds	nvg/types.html#rectBounds,Rect	proc rectBounds(r: Rect): tuple[x0, y0, x1, y1: float64]		83
+nim	color	nvg/types.html#color,float64,float64,float64,float	proc color(r, g, b: float64; a = 1.0): Color		86
+nim	rgb	nvg/types.html#rgb,uint8,uint8,uint8	proc rgb(r, g, b: uint8): Color		89
+nim	rgba	nvg/types.html#rgba,uint8,uint8,uint8,uint8	proc rgba(r, g, b, a: uint8): Color		93
+nim	rgbf	nvg/types.html#rgbf,float64,float64,float64	proc rgbf(r, g, b: float64): Color		97
+nim	rgbaf	nvg/types.html#rgbaf,float64,float64,float64,float64	proc rgbaf(r, g, b, a: float64): Color		99
+nim	clamp01	nvg/types.html#clamp01,float64	proc clamp01(v: float64): float64		101
+nim	lerpColor	nvg/types.html#lerpColor,Color,Color,float64	proc lerpColor(c0, c1: Color; u: float64): Color		104
+nim	withAlpha	nvg/types.html#withAlpha,Color,float64	proc withAlpha(c: Color; a: float64): Color		109
+nim	toRgba8	nvg/types.html#toRgba8,Color	proc toRgba8(c: Color): tuple[r, g, b, a: uint8]		112

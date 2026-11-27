@@ -1,0 +1,10 @@
+nimTitle	scene	nvg/lottie/scene.html	module nvg/lottie/scene		0
+nim	layerById	nvg/lottie/scene.html#layerById,seq[Layer],int	proc layerById(layers: seq[Layer]; id: int): Layer		14
+nim	isActive	nvg/lottie/scene.html#isActive,Layer,float64	proc isActive(l: Layer; frame: float64): bool		19
+nim	assetById	nvg/lottie/scene.html#assetById,Animation,string	proc assetById(anim: Animation; id: string): Asset		23
+nim	remapFrame	nvg/lottie/scene.html#remapFrame,Layer,Animation,float64	proc remapFrame(l: Layer; anim: Animation; frame: float64): float64		28
+nim	localMatrix	nvg/lottie/scene.html#localMatrix,Transform,float64	proc localMatrix(t: Transform; frame: float64): Xform		38
+nim	worldMatrix	nvg/lottie/scene.html#worldMatrix,seq[Layer],Layer,float64	proc worldMatrix(layers: seq[Layer]; l: Layer; frame: float64): Xform		52
+nim	combinedOpacity	nvg/lottie/scene.html#combinedOpacity,seq[Layer],Layer,float64	proc combinedOpacity(layers: seq[Layer]; l: Layer; frame: float64): float64		63
+nim	matteSource	nvg/lottie/scene.html#matteSource,seq[Layer],int	proc matteSource(layers: seq[Layer]; idx: int): Layer		75
+nim	drawOrder	nvg/lottie/scene.html#drawOrder,seq[Layer]	proc drawOrder(layers: seq[Layer]): seq[int]		86

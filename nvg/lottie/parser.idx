@@ -1,0 +1,31 @@
+nimTitle	parser	nvg/lottie/parser.html	module nvg/lottie/parser		0
+nim	jfield	nvg/lottie/parser.html#jfield,JsonNode,string	proc jfield(n: JsonNode; key: string): JsonNode		13
+nim	jstr	nvg/lottie/parser.html#jstr,JsonNode,string,string	proc jstr(n: JsonNode; key: string; dflt: string = ""): string		16
+nim	jbool	nvg/lottie/parser.html#jbool,JsonNode,string	proc jbool(n: JsonNode; key: string; dflt = false): bool		20
+nim	jfloat	nvg/lottie/parser.html#jfloat,JsonNode,string,float	proc jfloat(n: JsonNode; key: string; dflt = 0.0): float64		29
+nim	jint	nvg/lottie/parser.html#jint,JsonNode,string,int	proc jint(n: JsonNode; key: string; dflt = 0): int		37
+nim	numVal	nvg/lottie/parser.html#numVal,JsonNode	proc numVal(n: JsonNode): float64		45
+nim	vecVal	nvg/lottie/parser.html#vecVal,JsonNode	proc vecVal(n: JsonNode): Vec2		52
+nim	colorVal	nvg/lottie/parser.html#colorVal,JsonNode	proc colorVal(n: JsonNode): LColor		58
+nim	pathVal	nvg/lottie/parser.html#pathVal,JsonNode	proc pathVal(n: JsonNode): PathData		64
+nim	rawFloats	nvg/lottie/parser.html#rawFloats,JsonNode	proc rawFloats(n: JsonNode): seq[float64]		98
+nim	easeOf	nvg/lottie/parser.html#easeOf,JsonNode	proc easeOf(kf: JsonNode): Easing		102
+nim	kfStart	nvg/lottie/parser.html#kfStart,JsonNode	proc kfStart(kf: JsonNode): float64		122
+nim	scalarOf	nvg/lottie/parser.html#scalarOf,JsonNode,float	proc scalarOf(n: JsonNode; dflt = 0.0): float64		126
+nim	animScalar	nvg/lottie/parser.html#animScalar,JsonNode,float	proc animScalar(prop: JsonNode; dflt = 0.0): Animated[float64]		136
+nim	animDim	nvg/lottie/parser.html#animDim,JsonNode,float	proc animDim(prop: JsonNode; dflt = 0.0): Animated[float64]		173
+nim	splitXY	nvg/lottie/parser.html#splitXY,JsonNode,float64,float64	proc splitXY(prop: JsonNode; xd, yd: float64): Animated[Vec2]		208
+nim	animVec	nvg/lottie/parser.html#animVec,JsonNode	proc animVec(prop: JsonNode; dflt = vec2(0, 0)): Animated[Vec2]		232
+nim	animColor	nvg/lottie/parser.html#animColor,JsonNode	proc animColor(prop: JsonNode; dflt = lcolor(0, 0, 0)): Animated[LColor]		272
+nim	animPath	nvg/lottie/parser.html#animPath,JsonNode	proc animPath(prop: JsonNode): Animated[PathData]		303
+nim	animRaw	nvg/lottie/parser.html#animRaw,JsonNode	proc animRaw(prop: JsonNode): Animated[seq[float64]]		340
+nim	parseTransform	nvg/lottie/parser.html#parseTransform,JsonNode	proc parseTransform(n: JsonNode): Transform		372
+nim	parseDash	nvg/lottie/parser.html#parseDash,JsonNode,seq[Animated[float64]],Animated[float64]	proc parseDash(n: JsonNode; dashes: var seq[Animated[float64]];\n          offset: var Animated[float64])		398
+nim	parseShape	nvg/lottie/parser.html#parseShape,JsonNode	proc parseShape(n: JsonNode): Shape		414
+nim	parseGroup	nvg/lottie/parser.html#parseGroup,JsonNode	proc parseGroup(n: JsonNode): Shape		416
+nim	parseMask	nvg/lottie/parser.html#parseMask,JsonNode	proc parseMask(n: JsonNode): Mask		513
+nim	parseLayer	nvg/lottie/parser.html#parseLayer,JsonNode	proc parseLayer(n: JsonNode): Layer		529
+nim	parseAsset	nvg/lottie/parser.html#parseAsset,JsonNode	proc parseAsset(n: JsonNode): Asset		606
+nim	parseAnimation	nvg/lottie/parser.html#parseAnimation,JsonNode	proc parseAnimation(root: JsonNode): Animation		625
+nim	parseString	nvg/lottie/parser.html#parseString,string	proc parseString(s: string): Animation		646
+nim	parseFile	nvg/lottie/parser.html#parseFile,string	proc parseFile(path: string): Animation		649

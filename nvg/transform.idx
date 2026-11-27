@@ -1,0 +1,16 @@
+nimTitle	transform	nvg/transform.html	module nvg/transform		0
+nim	identity	nvg/transform.html#identity	proc identity(): Xform		13
+nim	translate	nvg/transform.html#translate,float64,float64	proc translate(tx, ty: float64): Xform		15
+nim	scale	nvg/transform.html#scale,float64,float64	proc scale(sx, sy: float64): Xform		17
+nim	rotate	nvg/transform.html#rotate,float64	proc rotate(angleRad: float64): Xform		19
+nim	skewX	nvg/transform.html#skewX,float64	proc skewX(angleRad: float64): Xform		24
+nim	skewY	nvg/transform.html#skewY,float64	proc skewY(angleRad: float64): Xform		27
+nim	multiply	nvg/transform.html#multiply,Xform,Xform	proc multiply(a, b: Xform): Xform		30
+nim	premultiply	nvg/transform.html#premultiply,Xform,Xform	proc premultiply(dst: var Xform; src: Xform)		36
+nim	inverse	nvg/transform.html#inverse,Xform,Xform	proc inverse(src: Xform; dst: var Xform): bool		40
+nim	apply	nvg/transform.html#apply,Xform,Pt	proc apply(m: Xform; p: Pt): Pt		51
+nim	apply	nvg/transform.html#apply,Xform,float64,float64	proc apply(m: Xform; x, y: float64): Pt		54
+nim	averageScale	nvg/transform.html#averageScale,Xform	proc averageScale(m: Xform): float64		57
+nim	degToRad	nvg/transform.html#degToRad,float64	proc degToRad(deg: float64): float64		62
+nim	radToDeg	nvg/transform.html#radToDeg,float64	proc radToDeg(rad: float64): float64		64
+nimgrp	apply	nvg/transform.html#apply-procs-all	proc		51

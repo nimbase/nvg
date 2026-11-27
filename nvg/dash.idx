@@ -1,0 +1,5 @@
+nimTitle	dash	nvg/dash.html	module nvg/dash		0
+nim	normalizeDash	nvg/dash.html#normalizeDash,openArray[float64]	proc normalizeDash(dashes: openArray[float64]): seq[float64]		23
+nim	dashTotal	nvg/dash.html#dashTotal,openArray[float64]	proc dashTotal(ds: openArray[float64]): float64		31
+nim	wrapOffset	nvg/dash.html#wrapOffset,float64,float64	proc wrapOffset(offset, total: float64): float64		34
+nim	applyDash	nvg/dash.html#applyDash,seq[SubPoly],openArray[float64],float	proc applyDash(polys: seq[SubPoly]; dashes: openArray[float64]; offset = 0.0): seq[\n    SubPoly]		41

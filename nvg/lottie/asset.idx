@@ -1,0 +1,6 @@
+nimTitle	asset	nvg/lottie/asset.html	module nvg/lottie/asset		0
+nim	AssetLib	nvg/lottie/asset.html#AssetLib	object AssetLib		17
+nim	imageHandle	nvg/lottie/asset.html#imageHandle,AssetLib,string	proc imageHandle(lib: AssetLib; id: string): int		21
+nim	toBytes	nvg/lottie/asset.html#toBytes,string	proc toBytes(s: string): seq[uint8]		26
+nim	registerImageAsset	nvg/lottie/asset.html#registerImageAsset,Canvas,AssetLib,Asset	proc registerImageAsset(c: Canvas; lib: var AssetLib; a: Asset)		31
+nim	registerAll	nvg/lottie/asset.html#registerAll,Canvas,AssetLib,Animation,string	proc registerAll(c: Canvas; lib: var AssetLib; anim: Animation; baseDir = "")		69

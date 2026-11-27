@@ -1,0 +1,10 @@
+nimTitle	backend	nvg/backends/backend.html	module nvg/backends/backend		0
+nim	Backend	nvg/backends/backend.html#Backend	type Backend		23
+nim	CpuBackend	nvg/backends/backend.html#CpuBackend	type CpuBackend		25
+nim	newCpuBackend	nvg/backends/backend.html#newCpuBackend	proc newCpuBackend(): CpuBackend		42
+nim	fill	nvg/backends/backend.html#fill.e,Backend,Surface,seq[SubPoly],Paint,float64,Clip	method fill(b: Backend; surf: Surface; polys: seq[SubPoly]; paint: Paint;\n     alpha: float64; clip: Clip; aa = true; op = coSourceOver; rule = frEvenOdd)		245
+nim	stroke	nvg/backends/backend.html#stroke.e,Backend,Surface,seq[SubPoly],Paint,float64,LineCap,LineJoin,float64,float64,Clip	method stroke(b: Backend; surf: Surface; polys: seq[SubPoly]; paint: Paint;\n       width: float64; cap: LineCap; join: LineJoin; miterLimit: float64;\n       alpha: float64; clip: Clip; aa = true; op = coSourceOver)		250
+nim	fill	nvg/backends/backend.html#fill.e,CpuBackend,Surface,seq[SubPoly],Paint,float64,Clip	method fill(b: CpuBackend; surf: Surface; polys: seq[SubPoly]; paint: Paint;\n     alpha: float64; clip: Clip; aa = true; op = coSourceOver; rule = frEvenOdd)		256
+nim	stroke	nvg/backends/backend.html#stroke.e,CpuBackend,Surface,seq[SubPoly],Paint,float64,LineCap,LineJoin,float64,float64,Clip	method stroke(b: CpuBackend; surf: Surface; polys: seq[SubPoly]; paint: Paint;\n       width: float64; cap: LineCap; join: LineJoin; miterLimit: float64;\n       alpha: float64; clip: Clip; aa = true; op = coSourceOver)		261
+nimgrp	stroke	nvg/backends/backend.html#stroke-methods-all	method		250
+nimgrp	fill	nvg/backends/backend.html#fill-methods-all	method		245

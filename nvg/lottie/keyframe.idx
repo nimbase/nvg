@@ -1,0 +1,14 @@
+nimTitle	keyframe	nvg/lottie/keyframe.html	module nvg/lottie/keyframe		0
+nim	cubicAt	nvg/lottie/keyframe.html#cubicAt,float64,float64,float64,float64,float64	proc cubicAt(a, b, c, d, t: float64): float64		12
+nim	easeBezier	nvg/lottie/keyframe.html#easeBezier,Easing,float64	proc easeBezier(e: Easing; t: float64): float64		17
+nim	segProgress	nvg/lottie/keyframe.html#segProgress,Keyframe[T],float64	proc segProgress[T](k: Keyframe[T]; frame: float64): float64		33
+nim	lerpF	nvg/lottie/keyframe.html#lerpF,float64,float64,float64	proc lerpF(a, b, t: float64): float64		38
+nim	lerpVec	nvg/lottie/keyframe.html#lerpVec,Vec2,Vec2,float64	proc lerpVec(a, b: Vec2; t: float64): Vec2		40
+nim	lerpColor	nvg/lottie/keyframe.html#lerpColor,LColor,LColor,float64	proc lerpColor(a, b: LColor; t: float64): LColor		43
+nim	valueAt	nvg/lottie/keyframe.html#valueAt,Animated[float64],float64	proc valueAt(a: Animated[float64]; frame: float64): float64		46
+nim	valueAt	nvg/lottie/keyframe.html#valueAt,Animated[Vec2],float64	proc valueAt(a: Animated[Vec2]; frame: float64): Vec2		56
+nim	valueAt	nvg/lottie/keyframe.html#valueAt,Animated[LColor],float64	proc valueAt(a: Animated[LColor]; frame: float64): LColor		75
+nim	lerpPath	nvg/lottie/keyframe.html#lerpPath,PathData,PathData,float64	proc lerpPath(a, b: PathData; t: float64): PathData		85
+nim	valueAt	nvg/lottie/keyframe.html#valueAt,Animated[PathData],float64	proc valueAt(a: Animated[PathData]; frame: float64): PathData		94
+nim	valueAtRaw	nvg/lottie/keyframe.html#valueAtRaw,Animated[seq[float64]],float64	proc valueAtRaw(a: Animated[seq[float64]]; frame: float64): seq[float64]		104
+nimgrp	valueat	nvg/lottie/keyframe.html#valueAt-procs-all	proc		46

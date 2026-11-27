@@ -1,0 +1,29 @@
+nimTitle	paint	nvg/paint.html	module nvg/paint		0
+nim	pkSolid	nvg/paint.html#pkSolid	PaintKind.pkSolid		26
+nim	pkLinear	nvg/paint.html#pkLinear	PaintKind.pkLinear		26
+nim	pkRadial	nvg/paint.html#pkRadial	PaintKind.pkRadial		26
+nim	pkBox	nvg/paint.html#pkBox	PaintKind.pkBox		26
+nim	pkPattern	nvg/paint.html#pkPattern	PaintKind.pkPattern		26
+nim	PaintKind	nvg/paint.html#PaintKind	enum PaintKind		26
+nim	GradientStop	nvg/paint.html#GradientStop	object GradientStop		33
+nim	LinearGrad	nvg/paint.html#LinearGrad	object LinearGrad		39
+nim	RadialGrad	nvg/paint.html#RadialGrad	object RadialGrad		48
+nim	BoxGrad	nvg/paint.html#BoxGrad	object BoxGrad		53
+nim	Pattern	nvg/paint.html#Pattern	object Pattern		63
+nim	Paint	nvg/paint.html#Paint	object Paint		70
+nim	withMap	nvg/paint.html#withMap,Paint,Xform	proc withMap(p: Paint; m: Xform): Paint		84
+nim	solidPaint	nvg/paint.html#solidPaint,Color	proc solidPaint(c: Color): Paint		89
+nim	normalizeStops	nvg/paint.html#normalizeStops,openArray[GradientStop]	proc normalizeStops(stops: openArray[GradientStop]): seq[GradientStop]		92
+nim	isBasicTwoStop	nvg/paint.html#isBasicTwoStop,openArray[GradientStop]	proc isBasicTwoStop(stops: openArray[GradientStop]): bool		108
+nim	sampleStops	nvg/paint.html#sampleStops,openArray[GradientStop],float64	proc sampleStops(stops: openArray[GradientStop]; t: float64): Color		114
+nim	linearGradient	nvg/paint.html#linearGradient,float64,float64,float64,float64,Color,Color	proc linearGradient(sx, sy, ex, ey: float64; icol, ocol: Color): Paint		168
+nim	radialGradient	nvg/paint.html#radialGradient,float64,float64,float64,float64,Color,Color	proc radialGradient(cx, cy, inr, outr: float64; icol, ocol: Color): Paint		174
+nim	linearGradientStops	nvg/paint.html#linearGradientStops,float64,float64,float64,float64,openArray[GradientStop]	proc linearGradientStops(sx, sy, ex, ey: float64; stops: openArray[GradientStop]): Paint		181
+nim	radialGradientStops	nvg/paint.html#radialGradientStops,float64,float64,float64,float64,openArray[GradientStop]	proc radialGradientStops(cx, cy, inr, outr: float64; stops: openArray[GradientStop]): Paint		192
+nim	boxGradient	nvg/paint.html#boxGradient,float64,float64,float64,float64,float64,float64,Color,Color	proc boxGradient(cx, cy, ex, ey, radius, feather: float64; icol, ocol: Color): Paint		202
+nim	boxGradientStops	nvg/paint.html#boxGradientStops,float64,float64,float64,float64,float64,float64,openArray[GradientStop]	proc boxGradientStops(cx, cy, ex, ey, radius, feather: float64;\n                 stops: openArray[GradientStop]): Paint		210
+nim	imagePattern	nvg/paint.html#imagePattern,Image,float64,float64,float64,float64,float64	proc imagePattern(img: Image; ox, oy, ex, ey, angle: float64; tint = rgbf(1, 1, 1)): Paint		220
+nim	sdRoundBox	nvg/paint.html#sdRoundBox,float64,float64,float64,float64,float64	proc sdRoundBox(px, py, ex, ey, r: float64): float64		226
+nim	patternTexelsPerPx	nvg/paint.html#patternTexelsPerPx,Paint	proc patternTexelsPerPx(p: Paint): float64		233
+nim	withMip	nvg/paint.html#withMip,Paint	proc withMip(p: Paint): Paint		255
+nim	sample	nvg/paint.html#sample,Paint,float64,float64	proc sample(p: Paint; x, y: float64): Color		272

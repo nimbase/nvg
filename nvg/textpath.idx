@@ -1,0 +1,11 @@
+nimTitle	textpath	nvg/textpath.html	module nvg/textpath		0
+nim	OutlineGroup	nvg/textpath.html#OutlineGroup	object OutlineGroup		19
+nim	TextOutlines	nvg/textpath.html#TextOutlines	object TextOutlines		27
+nim	pathBounds	nvg/textpath.html#pathBounds,openArray[Command]	proc pathBounds(cmds: openArray[Command]): tuple[found: bool, x0, y0, x1, y1: float64]		38
+nim	captureOutlines	nvg/textpath.html#captureOutlines,TextLayout,float64,float64	proc captureOutlines(lay: TextLayout; x, y: float64; ha = thaLeft; va = tvaBaseline;\n                xf = identity(); decor = tdNone): TextOutlines		66
+nim	commandsSvgData	nvg/textpath.html#commandsSvgData,openArray[Command]	proc commandsSvgData(cmds: openArray[Command]): string		120
+nim	pathSvgData	nvg/textpath.html#pathSvgData,Path	proc pathSvgData(p: Path): string		140
+nim	colorCss	nvg/textpath.html#colorCss,Color	proc colorCss(c: Color): string		144
+nim	outlinesSvg	nvg/textpath.html#outlinesSvg,TextOutlines	proc outlinesSvg(o: TextOutlines): string		150
+nim	commandJson	nvg/textpath.html#commandJson,Command	proc commandJson(cmd: Command): JsonNode		171
+nim	outlinesJson	nvg/textpath.html#outlinesJson,TextOutlines	proc outlinesJson(o: TextOutlines): JsonNode		188

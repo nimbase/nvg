@@ -1,0 +1,21 @@
+nimTitle	render	nvg/lottie/render.html	module nvg/lottie/render		0
+nim	applyLocal	nvg/lottie/render.html#applyLocal,Canvas,Xform	proc applyLocal(c: Canvas; m: Xform)		24
+nim	compOpOf	nvg/lottie/render.html#compOpOf,BlendMode	proc compOpOf(b: BlendMode): CompOp		34
+nim	emitPath	nvg/lottie/render.html#emitPath,Canvas,PathData	proc emitPath(c: Canvas; p: PathData)		43
+nim	firstStopColor	nvg/lottie/render.html#firstStopColor,seq[float64]	proc firstStopColor(stops: seq[float64]): LColor		55
+nim	bakeStops	nvg/lottie/render.html#bakeStops,seq[float64],int,float64	proc bakeStops(raw: seq[float64]; points: int; opacity: float64): seq[GradientStop]		59
+nim	gradientPaint	nvg/lottie/render.html#gradientPaint,Canvas,bool,Vec2,Vec2,seq[GradientStop]	proc gradientPaint(c: Canvas; radial: bool; s, e: Vec2; stops: seq[GradientStop]): Paint		68
+nim	paintForFill	nvg/lottie/render.html#paintForFill,Shape,float64	proc paintForFill(s: Shape; frame: float64): tuple[col: LColor, op: float64]		76
+nim	buildTempPath	nvg/lottie/render.html#buildTempPath,Path,Shape,float64,float64,Xform	proc buildTempPath(tp: var Path; s: Shape; frame: float64; rcRadius: float64;\n              xf: Xform)		83
+nim	drawGeom	nvg/lottie/render.html#drawGeom,Canvas,Shape,float64,float64	proc drawGeom(c: Canvas; s: Shape; frame: float64; rcRadius: float64)		127
+nim	TrimSeg	nvg/lottie/render.html#TrimSeg	tuple TrimSeg		161
+nim	groupTrim	nvg/lottie/render.html#groupTrim,seq[Shape],float64	proc groupTrim(shapes: seq[Shape]; frame: float64): TrimSeg		163
+nim	emitGeomPath	nvg/lottie/render.html#emitGeomPath,Canvas,Shape,float64,float64,TrimSeg,bool	proc emitGeomPath(c: Canvas; s: Shape; frame: float64; rcRadius: float64;\n             trim: TrimSeg; forFill: bool)		176
+nim	styleStroke	nvg/lottie/render.html#styleStroke,Canvas,float64,float64,float64,float64,seq[Animated[float64]],Animated[float64],float64	proc styleStroke(c: Canvas; width, cap, join: float64; miter: float64;\n            dashes: seq[Animated[float64]]; dashOff: Animated[float64];\n            frame: float64)		214
+nim	renderShapes	nvg/lottie/render.html#renderShapes,Canvas,seq[Shape],float64	proc renderShapes(c: Canvas; shapes: seq[Shape]; frame: float64)		240
+nim	renderMaskSurface	nvg/lottie/render.html#renderMaskSurface,Animation,seq[Layer],Layer,float64,int,int	proc renderMaskSurface(anim: Animation; layers: seq[Layer]; l: Layer; frame: float64;\n                  w, h: int): Surface		347
+nim	renderLayers	nvg/lottie/render.html#renderLayers,Canvas,Animation,seq[Layer],float64,AssetLib	proc renderLayers(c: Canvas; anim: Animation; layers: seq[Layer]; frame: float64;\n             lib: AssetLib)		389
+nim	renderLayerContent	nvg/lottie/render.html#renderLayerContent,Canvas,Animation,seq[Layer],Layer,float64,AssetLib	proc renderLayerContent(c: Canvas; anim: Animation; layers: seq[Layer]; l: Layer;\n                   frame: float64; lib: AssetLib)		392
+nim	renderFrame	nvg/lottie/render.html#renderFrame,Canvas,Animation,float64	proc renderFrame(c: Canvas; anim: Animation; frame: float64)		501
+nim	renderFrame	nvg/lottie/render.html#renderFrame,Canvas,Animation,float64,AssetLib	proc renderFrame(c: Canvas; anim: Animation; frame: float64; lib: AssetLib)		506
+nimgrp	renderframe	nvg/lottie/render.html#renderFrame-procs-all	proc		501

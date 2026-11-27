@@ -1,0 +1,13 @@
+nimTitle	layer	nvg/layer.html	module nvg/layer		0
+nim	mAdd	nvg/layer.html#mAdd	MaskOp.mAdd		17
+nim	mSubtract	nvg/layer.html#mSubtract	MaskOp.mSubtract		17
+nim	mIntersect	nvg/layer.html#mIntersect	MaskOp.mIntersect		17
+nim	mDifference	nvg/layer.html#mDifference	MaskOp.mDifference		17
+nim	MaskOp	nvg/layer.html#MaskOp	enum MaskOp		17
+nim	newLayer	nvg/layer.html#newLayer,int,int	proc newLayer(w, h: int): Surface		23
+nim	maskFromAlpha	nvg/layer.html#maskFromAlpha,Surface	proc maskFromAlpha(src: Surface): Surface		27
+nim	maskFromLuminance	nvg/layer.html#maskFromLuminance,Surface	proc maskFromLuminance(src: Surface): Surface		36
+nim	maskCombine	nvg/layer.html#maskCombine,Surface,Surface,MaskOp	proc maskCombine(a, b: Surface; op: MaskOp): Surface		52
+nim	maskInvert	nvg/layer.html#maskInvert,Surface	proc maskInvert(m: Surface): Surface		74
+nim	blitMasked	nvg/layer.html#blitMasked,Surface,Surface,Surface,int,int	proc blitMasked(dst, src, mask: Surface; dx, dy: int; op = coSourceOver)		83
+nim	compositeOver	nvg/layer.html#compositeOver,Surface,Surface,int,int	proc compositeOver(dst, layer: Surface; dx, dy: int; op = coSourceOver)		103

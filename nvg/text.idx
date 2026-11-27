@@ -1,0 +1,101 @@
+nimTitle	text	nvg/text.html	module nvg/text		0
+nim	textPosScale	nvg/text.html#textPosScale	const textPosScale		64
+nim	TextFont	nvg/text.html#TextFont	type TextFont		70
+nim	thaLeft	nvg/text.html#thaLeft	TextHAlign.thaLeft		77
+nim	thaCenter	nvg/text.html#thaCenter	TextHAlign.thaCenter		77
+nim	thaRight	nvg/text.html#thaRight	TextHAlign.thaRight		77
+nim	thaJustify	nvg/text.html#thaJustify	TextHAlign.thaJustify		77
+nim	TextHAlign	nvg/text.html#TextHAlign	enum TextHAlign		77
+nim	tvaBaseline	nvg/text.html#tvaBaseline	TextVAlign.tvaBaseline		85
+nim	tvaTop	nvg/text.html#tvaTop	TextVAlign.tvaTop		85
+nim	tvaMiddle	nvg/text.html#tvaMiddle	TextVAlign.tvaMiddle		85
+nim	tvaBottom	nvg/text.html#tvaBottom	TextVAlign.tvaBottom		85
+nim	TextVAlign	nvg/text.html#TextVAlign	enum TextVAlign		85
+nim	tfNone	nvg/text.html#tfNone	TextFit.tfNone		91
+nim	tfShrink	nvg/text.html#tfShrink	TextFit.tfShrink		91
+nim	tfStretch	nvg/text.html#tfStretch	TextFit.tfStretch		91
+nim	TextFit	nvg/text.html#TextFit	enum TextFit		91
+nim	toVisible	nvg/text.html#toVisible	TextOverflow.toVisible		101
+nim	toClip	nvg/text.html#toClip	TextOverflow.toClip		101
+nim	toEllipsis	nvg/text.html#toEllipsis	TextOverflow.toEllipsis		101
+nim	TextOverflow	nvg/text.html#TextOverflow	enum TextOverflow		101
+nim	twNormal	nvg/text.html#twNormal	TextWhiteSpace.twNormal		109
+nim	twPre	nvg/text.html#twPre	TextWhiteSpace.twPre		109
+nim	twPreWrap	nvg/text.html#twPreWrap	TextWhiteSpace.twPreWrap		109
+nim	TextWhiteSpace	nvg/text.html#TextWhiteSpace	enum TextWhiteSpace		109
+nim	tdNone	nvg/text.html#tdNone	TextDecor.tdNone		117
+nim	tdUnderline	nvg/text.html#tdUnderline	TextDecor.tdUnderline		117
+nim	tdStrike	nvg/text.html#tdStrike	TextDecor.tdStrike		117
+nim	tdUnderStrike	nvg/text.html#tdUnderStrike	TextDecor.tdUnderStrike		117
+nim	TextDecor	nvg/text.html#TextDecor	enum TextDecor		117
+nim	TextBoxOpts	nvg/text.html#TextBoxOpts	object TextBoxOpts		123
+nim	TextHit	nvg/text.html#TextHit	object TextHit		178
+nim	TextMetrics	nvg/text.html#TextMetrics	object TextMetrics		188
+nim	PlacedGlyph	nvg/text.html#PlacedGlyph	object PlacedGlyph		197
+nim	fjInherit	nvg/text.html#fjInherit	FlexJustify.fjInherit		231
+nim	fjStart	nvg/text.html#fjStart	FlexJustify.fjStart		231
+nim	fjCenter	nvg/text.html#fjCenter	FlexJustify.fjCenter		231
+nim	fjEnd	nvg/text.html#fjEnd	FlexJustify.fjEnd		231
+nim	fjSpaceBetween	nvg/text.html#fjSpaceBetween	FlexJustify.fjSpaceBetween		231
+nim	fjSpaceAround	nvg/text.html#fjSpaceAround	FlexJustify.fjSpaceAround		231
+nim	fjSpaceEvenly	nvg/text.html#fjSpaceEvenly	FlexJustify.fjSpaceEvenly		231
+nim	FlexJustify	nvg/text.html#FlexJustify	enum FlexJustify		231
+nim	faAuto	nvg/text.html#faAuto	FlexAlign.faAuto		243
+nim	faBaseline	nvg/text.html#faBaseline	FlexAlign.faBaseline		243
+nim	faStart	nvg/text.html#faStart	FlexAlign.faStart		243
+nim	faCenter	nvg/text.html#faCenter	FlexAlign.faCenter		243
+nim	faEnd	nvg/text.html#faEnd	FlexAlign.faEnd		243
+nim	faStretch	nvg/text.html#faStretch	FlexAlign.faStretch		243
+nim	FlexAlign	nvg/text.html#FlexAlign	enum FlexAlign		243
+nim	TextRowFlex	nvg/text.html#TextRowFlex	object TextRowFlex		253
+nim	TextColFlex	nvg/text.html#TextColFlex	object TextColFlex		263
+nim	sbkNone	nvg/text.html#sbkNone	SpanBoxKind.sbkNone		275
+nim	sbkImage	nvg/text.html#sbkImage	SpanBoxKind.sbkImage		275
+nim	sbkPath	nvg/text.html#sbkPath	SpanBoxKind.sbkPath		275
+nim	SpanBoxKind	nvg/text.html#SpanBoxKind	enum SpanBoxKind		275
+nim	SpanBox	nvg/text.html#SpanBox	object SpanBox		284
+nim	TextSpan	nvg/text.html#TextSpan	object TextSpan		303
+nim	ShapedLine	nvg/text.html#ShapedLine	object ShapedLine		323
+nim	ShapeCache	nvg/text.html#ShapeCache	type ShapeCache		328
+nim	TextLayout	nvg/text.html#TextLayout	object TextLayout		334
+nim	loadFontBytes	nvg/text.html#loadFontBytes,openArray[uint8],int	proc loadFontBytes(data: openArray[uint8]; faceIndex = 0): TextFont		351
+nim	loadFontFile	nvg/text.html#loadFontFile,string,int	proc loadFontFile(path: string; faceIndex = 0): TextFont		357
+nim	splitTextLines	nvg/text.html#splitTextLines,string	proc splitTextLines(s: string): seq[string]		361
+nim	quantizePx	nvg/text.html#quantizePx,float64	proc quantizePx(sizePx: float64): int32		374
+nim	newShapeCache	nvg/text.html#newShapeCache	proc newShapeCache(): ShapeCache		377
+nim	shapeLine	nvg/text.html#shapeLine,TextFont,float64,string,float64,openArray[Feature]	proc shapeLine(font: TextFont; sizePx: float64; line: string; letterSpacing: float64;\n          features: openArray[Feature]; dir = dirInvalid): ShapedLine		381
+nim	isGlue	nvg/text.html#isGlue,uint32	proc isGlue(cp: uint32): bool		428
+nim	isSpreadSlot	nvg/text.html#isSpreadSlot,string,PlacedGlyph,PlacedGlyph	proc isSpreadSlot(text: string; prev, next: PlacedGlyph): bool		441
+nim	splitShy	nvg/text.html#splitShy,string	proc splitShy(word: string): tuple[stripped: string,\n                              points: seq[tuple[bytePos, runeIdx: int]]]		452
+nim	unshyCluster	nvg/text.html#unshyCluster,openArray[tuple[int,int]],uint32	proc unshyCluster(points: openArray[tuple[bytePos, runeIdx: int]]; c: uint32): uint32		472
+nim	shapeCached	nvg/text.html#shapeCached,TextFont,float64,string,float64,openArray[Feature],ShapeCache,openArray[TextFont]	proc shapeCached(font: TextFont; sizePx: float64; line: string;\n            letterSpacing: float64; features: openArray[Feature];\n            cache: ShapeCache = nil; fallbacks: openArray[TextFont] = [];\n            dir = dirInvalid): ShapedLine		483
+nim	shapeVisual	nvg/text.html#shapeVisual,TextFont,float64,string,float64,openArray[Feature],ShapeCache,openArray[TextFont]	proc shapeVisual(font: TextFont; sizePx: float64; line: string;\n            letterSpacing: float64; features: openArray[Feature];\n            cache: ShapeCache = nil; fallbacks: openArray[TextFont] = []): ShapedLine		582
+nim	fittedBox	nvg/text.html#fittedBox,TextSpan,float64	proc fittedBox(span: TextSpan; px: float64): tuple[w, h: float64]		706
+nim	assembleSpans	nvg/text.html#assembleSpans,TextFont,float64,openArray[tuple[int,string,int,FlexAlign,float64]],openArray[TextSpan],float64,openArray[Feature],ShapeCache,openArray[TextFont],float,float	proc assembleSpans(font: TextFont; px: float64; segs: openArray[tuple[span: int,\n    text: string, word: int, alignSelf: FlexAlign, flexGrow: float64]];\n              spans: openArray[TextSpan]; letterSpacing: float64;\n              features: openArray[Feature]; cache: ShapeCache;\n              fallbacks: openArray[TextFont]; glyphExtra = 0.0;\n              flex = TextRowFlex(); targetW = 0.0): ShapedLine		727
+nim	lineY	nvg/text.html#lineY,TextLayout,int	proc lineY(lay: TextLayout; i: int): float64		1079
+nim	lineMaxSize	nvg/text.html#lineMaxSize,TextLayout,int	proc lineMaxSize(lay: TextLayout; i: int): float64		1088
+nim	uniformBaselines	nvg/text.html#uniformBaselines,int,float64	proc uniformBaselines(n: int; step: float64): seq[float64]		1097
+nim	spanBaselines	nvg/text.html#spanBaselines,openArray[ShapedLine],float64,float64,float64,openArray[bool],float	proc spanBaselines(lines: openArray[ShapedLine];\n              sizePx, lineHeightMul, lineHeightAbs: float64;\n              newPara: openArray[bool] = []; paragraphGap = 0.0): seq[float64]		1103
+nim	applyColFlex	nvg/text.html#applyColFlex,TextLayout,float64,TextColFlex	proc applyColFlex(lay: var TextLayout; targetH: float64; flex: TextColFlex)		1134
+nim	layoutText	nvg/text.html#layoutText,TextFont,float64,string,float,float,openArray[Feature],float,openArray[TextFont]	proc layoutText(font: TextFont; sizePx: float64; s: string; letterSpacing = 0.0;\n           lineHeightMul = 1.2; features: openArray[Feature] = [];\n           lineHeightAbs = 0.0; fallbacks: openArray[TextFont] = []): TextLayout		1196
+nim	spanAt	nvg/text.html#spanAt,openArray[TextSpan],int	proc spanAt(spans: openArray[TextSpan]; bytePos: int): int		1219
+nim	layoutSpans	nvg/text.html#layoutSpans,TextFont,float64,string,openArray[TextSpan],float,float,openArray[Feature],float,openArray[TextFont]	proc layoutSpans(font: TextFont; sizePx: float64; s: string;\n            spans: openArray[TextSpan]; letterSpacing = 0.0;\n            lineHeightMul = 1.2; features: openArray[Feature] = [];\n            lineHeightAbs = 0.0; fallbacks: openArray[TextFont] = [];\n            flex = TextRowFlex()): TextLayout		1227
+nim	linePenX	nvg/text.html#linePenX,float64,TextHAlign	proc linePenX(advance: float64; ha: TextHAlign): float64		1282
+nim	layoutInk	nvg/text.html#layoutInk,TextLayout,TextHAlign	proc layoutInk(lay: TextLayout; ha: TextHAlign): tuple[found: bool,\n    x0, y0, x1, y1: float64]		1289
+nim	layoutBounds	nvg/text.html#layoutBounds,TextLayout,TextHAlign	proc layoutBounds(lay: TextLayout; ha: TextHAlign): Rect		1318
+nim	valignShift	nvg/text.html#valignShift,TextLayout,TextHAlign,TextVAlign	proc valignShift(lay: TextLayout; ha: TextHAlign; va: TextVAlign): float64		1326
+nim	hitTest	nvg/text.html#hitTest,TextLayout,float64,float64	proc hitTest(lay: TextLayout; x, y: float64; ha = thaLeft): TextHit		1340
+nim	caretX	nvg/text.html#caretX,TextLayout,TextHit	proc caretX(lay: TextLayout; hit: TextHit; ha = thaLeft): float64		1377
+nim	caretAtByte	nvg/text.html#caretAtByte,ShapedLine,int	proc caretAtByte(line: ShapedLine; byteIdx: int): float64		1396
+nim	selectionRects	nvg/text.html#selectionRects,TextLayout,int,int,int,int	proc selectionRects(lay: TextLayout; fromLine, fromByte, toLine, toByte: int;\n               ha = thaLeft): seq[Rect]		1411
+nim	measureLayout	nvg/text.html#measureLayout,TextLayout,TextHAlign	proc measureLayout(lay: TextLayout; ha: TextHAlign): TextMetrics		1460
+nim	withScaleX	nvg/text.html#withScaleX,TextLayout,float64	proc withScaleX(lay: TextLayout; sx: float64): TextLayout		1470
+nim	wrapParagraph	nvg/text.html#wrapParagraph,TextFont,float64,string,float64,float64,openArray[Feature]	proc wrapParagraph(font: TextFont; sizePx: float64; para: string;\n              letterSpacing: float64; maxW: float64;\n              features: openArray[Feature]): seq[string]		1488
+nim	justifyLine	nvg/text.html#justifyLine,TextFont,float64,string,float64,float64,openArray[Feature],ShapeCache,openArray[TextFont]	proc justifyLine(font: TextFont; sizePx: float64; line: string;\n            letterSpacing: float64; boxW: float64; features: openArray[Feature];\n            cache: ShapeCache = nil; fallbacks: openArray[TextFont] = []): ShapedLine		1511
+nim	ellipsizeLine	nvg/text.html#ellipsizeLine,TextFont,float64,string,float64,float64,openArray[Feature],string,ShapeCache,openArray[TextFont]	proc ellipsizeLine(font: TextFont; sizePx: float64; line: string;\n              letterSpacing: float64; maxW: float64;\n              features: openArray[Feature]; marker = "…";\n              cache: ShapeCache = nil; fallbacks: openArray[TextFont] = []): ShapedLine		1594
+nim	sameColor	nvg/text.html#sameColor,Color,Color	proc sameColor(a, b: Color): bool		1621
+nim	appendHintedContours	nvg/text.html#appendHintedContours,Path,Xform,float64,float64,float64,float64,seq[HintedContour]	proc appendHintedContours(p: var Path; xf: Xform; gx, gy, sx, sy: float64;\n                     contours: seq[HintedContour])		1624
+nim	appendLayoutSpan	nvg/text.html#appendLayoutSpan,Path,Xform,TextLayout,float64,float64,TextHAlign,TextVAlign,bool,Color	proc appendLayoutSpan(p: var Path; xf: Xform; lay: TextLayout; x, y: float64;\n                 ha: TextHAlign; va: TextVAlign; wantColor: bool; color: Color;\n                 gridFit = false)		1698
+nim	appendBoxes	nvg/text.html#appendBoxes,Path,Xform,TextLayout,float64,float64,TextHAlign,TextVAlign,bool,Color	proc appendBoxes(p: var Path; xf: Xform; lay: TextLayout; x, y: float64;\n            ha: TextHAlign; va: TextVAlign; wantColor: bool; color: Color)		1765
+nim	appendDeco	nvg/text.html#appendDeco,Path,Xform,TextLayout,float64,float64,TextDecor	proc appendDeco(p: var Path; xf: Xform; lay: TextLayout; x, y: float64;\n           decor: TextDecor)		1803
+nim	appendLayout	nvg/text.html#appendLayout,Path,Xform,TextLayout,float64,float64,TextHAlign,TextVAlign	proc appendLayout(p: var Path; xf: Xform; lay: TextLayout; x, y: float64;\n             ha: TextHAlign; va: TextVAlign; gridFit = false)		1846

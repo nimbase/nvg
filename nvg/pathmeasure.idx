@@ -1,0 +1,8 @@
+nimTitle	pathmeasure	nvg/pathmeasure.html	module nvg/pathmeasure		0
+nim	segLens	nvg/pathmeasure.html#segLens,openArray[Pt],bool	proc segLens(pts: openArray[Pt]; closed: bool): seq[float64]		18
+nim	polyLength	nvg/pathmeasure.html#polyLength,seq[SubPoly]	proc polyLength(polys: seq[SubPoly]): float64		28
+nim	pointAtLen	nvg/pathmeasure.html#pointAtLen,seq[SubPoly],float64	proc pointAtLen(polys: seq[SubPoly]; d: float64): Pt		34
+nim	tangentAtLen	nvg/pathmeasure.html#tangentAtLen,seq[SubPoly],float64	proc tangentAtLen(polys: seq[SubPoly]; d: float64): Pt		56
+nim	pointAtNorm	nvg/pathmeasure.html#pointAtNorm,seq[SubPoly],float64	proc pointAtNorm(polys: seq[SubPoly]; u: float64): Pt		73
+nim	tangentAtNorm	nvg/pathmeasure.html#tangentAtNorm,seq[SubPoly],float64	proc tangentAtNorm(polys: seq[SubPoly]; u: float64): Pt		77
+nim	extract	nvg/pathmeasure.html#extract,seq[SubPoly],float64,float64	proc extract(polys: seq[SubPoly]; d0, d1: float64): seq[SubPoly]		81

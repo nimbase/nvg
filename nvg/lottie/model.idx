@@ -1,0 +1,67 @@
+nimTitle	model	nvg/lottie/model.html	module nvg/lottie/model		0
+nim	Vec2	nvg/lottie/model.html#Vec2	object Vec2		10
+nim	LColor	nvg/lottie/model.html#LColor	object LColor		13
+nim	PathData	nvg/lottie/model.html#PathData	object PathData		16
+nim	Easing	nvg/lottie/model.html#Easing	object Easing		24
+nim	Keyframe	nvg/lottie/model.html#Keyframe	object Keyframe		31
+nim	Animated	nvg/lottie/model.html#Animated	object Animated		42
+nim	Transform	nvg/lottie/model.html#Transform	object Transform		47
+nim	skGroup	nvg/lottie/model.html#skGroup	ShapeKind.skGroup		57
+nim	skRect	nvg/lottie/model.html#skRect	ShapeKind.skRect		57
+nim	skEllipse	nvg/lottie/model.html#skEllipse	ShapeKind.skEllipse		57
+nim	skPath	nvg/lottie/model.html#skPath	ShapeKind.skPath		57
+nim	skStar	nvg/lottie/model.html#skStar	ShapeKind.skStar		57
+nim	skFill	nvg/lottie/model.html#skFill	ShapeKind.skFill		57
+nim	skStroke	nvg/lottie/model.html#skStroke	ShapeKind.skStroke		57
+nim	skGFill	nvg/lottie/model.html#skGFill	ShapeKind.skGFill		57
+nim	skGStroke	nvg/lottie/model.html#skGStroke	ShapeKind.skGStroke		57
+nim	skTrim	nvg/lottie/model.html#skTrim	ShapeKind.skTrim		57
+nim	skTr	nvg/lottie/model.html#skTr	ShapeKind.skTr		57
+nim	skRoundedCorner	nvg/lottie/model.html#skRoundedCorner	ShapeKind.skRoundedCorner		57
+nim	skRepeater	nvg/lottie/model.html#skRepeater	ShapeKind.skRepeater		57
+nim	skUnknown	nvg/lottie/model.html#skUnknown	ShapeKind.skUnknown		57
+nim	ShapeKind	nvg/lottie/model.html#ShapeKind	enum ShapeKind		57
+nim	stStar	nvg/lottie/model.html#stStar	StarType.stStar		73
+nim	stPolygon	nvg/lottie/model.html#stPolygon	StarType.stPolygon		73
+nim	StarType	nvg/lottie/model.html#StarType	enum StarType		73
+nim	gtLinear	nvg/lottie/model.html#gtLinear	GradientType.gtLinear		77
+nim	gtRadial	nvg/lottie/model.html#gtRadial	GradientType.gtRadial		77
+nim	GradientType	nvg/lottie/model.html#GradientType	enum GradientType		77
+nim	Shape	nvg/lottie/model.html#Shape	type Shape		81
+nim	mmNone	nvg/lottie/model.html#mmNone	MaskMode.mmNone		158
+nim	mmAdd	nvg/lottie/model.html#mmAdd	MaskMode.mmAdd		158
+nim	mmSubtract	nvg/lottie/model.html#mmSubtract	MaskMode.mmSubtract		158
+nim	mmIntersect	nvg/lottie/model.html#mmIntersect	MaskMode.mmIntersect		158
+nim	mmDifference	nvg/lottie/model.html#mmDifference	MaskMode.mmDifference		158
+nim	MaskMode	nvg/lottie/model.html#MaskMode	enum MaskMode		158
+nim	Mask	nvg/lottie/model.html#Mask	object Mask		165
+nim	ltPrecomp	nvg/lottie/model.html#ltPrecomp	LayerType.ltPrecomp		171
+nim	ltSolid	nvg/lottie/model.html#ltSolid	LayerType.ltSolid		171
+nim	ltImage	nvg/lottie/model.html#ltImage	LayerType.ltImage		171
+nim	ltNull	nvg/lottie/model.html#ltNull	LayerType.ltNull		171
+nim	ltShape	nvg/lottie/model.html#ltShape	LayerType.ltShape		171
+nim	ltText	nvg/lottie/model.html#ltText	LayerType.ltText		171
+nim	LayerType	nvg/lottie/model.html#LayerType	enum LayerType		171
+nim	mtNone	nvg/lottie/model.html#mtNone	MatteType.mtNone		179
+nim	mtAlpha	nvg/lottie/model.html#mtAlpha	MatteType.mtAlpha		179
+nim	mtAlphaInv	nvg/lottie/model.html#mtAlphaInv	MatteType.mtAlphaInv		179
+nim	mtLuma	nvg/lottie/model.html#mtLuma	MatteType.mtLuma		179
+nim	mtLumaInv	nvg/lottie/model.html#mtLumaInv	MatteType.mtLumaInv		179
+nim	MatteType	nvg/lottie/model.html#MatteType	enum MatteType		179
+nim	bmNormal	nvg/lottie/model.html#bmNormal	BlendMode.bmNormal		186
+nim	bmMultiply	nvg/lottie/model.html#bmMultiply	BlendMode.bmMultiply		186
+nim	bmScreen	nvg/lottie/model.html#bmScreen	BlendMode.bmScreen		186
+nim	bmOverlay	nvg/lottie/model.html#bmOverlay	BlendMode.bmOverlay		186
+nim	bmDarken	nvg/lottie/model.html#bmDarken	BlendMode.bmDarken		186
+nim	bmLighten	nvg/lottie/model.html#bmLighten	BlendMode.bmLighten		186
+nim	BlendMode	nvg/lottie/model.html#BlendMode	enum BlendMode		186
+nim	Layer	nvg/lottie/model.html#Layer	type Layer		194
+nim	akPrecomp	nvg/lottie/model.html#akPrecomp	AssetKind.akPrecomp		217
+nim	akImage	nvg/lottie/model.html#akImage	AssetKind.akImage		217
+nim	AssetKind	nvg/lottie/model.html#AssetKind	enum AssetKind		217
+nim	Asset	nvg/lottie/model.html#Asset	type Asset		221
+nim	Animation	nvg/lottie/model.html#Animation	type Animation		230
+nim	vec2	nvg/lottie/model.html#vec2,float64,float64	proc vec2(x, y: float64): Vec2		239
+nim	lcolor	nvg/lottie/model.html#lcolor,float64,float64,float64	proc lcolor(r, g, b: float64): LColor		241
+nim	staticAnim	nvg/lottie/model.html#staticAnim,T	proc staticAnim[T](v: T): Animated[T]		243
+nim	animKeys	nvg/lottie/model.html#animKeys,seq[Keyframe[T]]	proc animKeys[T](ks: seq[Keyframe[T]]): Animated[T]		246

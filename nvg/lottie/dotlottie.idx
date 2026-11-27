@@ -1,0 +1,8 @@
+nimTitle	dotlottie	nvg/lottie/dotlottie.html	module nvg/lottie/dotlottie		0
+nim	DotLottie	nvg/lottie/dotlottie.html#DotLottie	object DotLottie		22
+nim	entryBytes	nvg/lottie/dotlottie.html#entryBytes,ZipReader,string	proc entryBytes(r: ZipReader; name: string): string		27
+nim	animIdAt	nvg/lottie/dotlottie.html#animIdAt,ZipReader,int	proc animIdAt(r: ZipReader; idx = 0): string		34
+nim	loadDotLottieMem	nvg/lottie/dotlottie.html#loadDotLottieMem,string,string	proc loadDotLottieMem(data: string; animId = ""): DotLottie		42
+nim	loadDotLottieFile	nvg/lottie/dotlottie.html#loadDotLottieFile,string,string	proc loadDotLottieFile(path: string; animId = ""): DotLottie		62
+nim	isDotLottieData	nvg/lottie/dotlottie.html#isDotLottieData,string	proc isDotLottieData(data: string): bool		78
+nim	registerDotLottie	nvg/lottie/dotlottie.html#registerDotLottie,Canvas,AssetLib,DotLottie	proc registerDotLottie(c: Canvas; lib: var AssetLib; dl: DotLottie)		83

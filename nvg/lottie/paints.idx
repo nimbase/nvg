@@ -1,0 +1,5 @@
+nimTitle	paints	nvg/lottie/paints.html	module nvg/lottie/paints		0
+nim	opacityAtPosition	nvg/lottie/paints.html#opacityAtPosition,openArray[float64],float64	proc opacityAtPosition(ops: openArray[float64]; pos: float64): float64		11
+nim	lottieStops	nvg/lottie/paints.html#lottieStops,seq[float64],int	proc lottieStops(raw: seq[float64]; colorPoints: int): seq[GradientStop]		28
+nim	dashSplit	nvg/lottie/paints.html#dashSplit,seq[float64]	proc dashSplit(vals: seq[float64]): tuple[pattern: seq[float64], offset: float64]		51
+nim	trimSegment	nvg/lottie/paints.html#trimSegment,float64,float64,float64	proc trimSegment(s, e, o: float64): tuple[lo, hi: float64, loop, empty, full: bool]		62

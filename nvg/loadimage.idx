@@ -1,0 +1,3 @@
+nimTitle	loadimage	nvg/loadimage.html	module nvg/loadimage		0
+nim	dynamicToRgba8	nvg/loadimage.html#dynamicToRgba8,DynamicImage	proc dynamicToRgba8(img: DynamicImage): tuple[ok: bool, w, h: int, pixels: seq[uint8]]		31
+nim	decodeRgba8	nvg/loadimage.html#decodeRgba8,openArray[uint8]	proc decodeRgba8(data: openArray[uint8]): tuple[ok: bool, w, h: int,\n    pixels: seq[uint8]]		112

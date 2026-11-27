@@ -1,0 +1,7 @@
+nimTitle	lottie	nvg/lottie.html	module nvg/lottie		0
+nim	loadString	nvg/lottie.html#loadString,string	proc loadString(s: string): Animation		27
+nim	loadFile	nvg/lottie.html#loadFile,string	proc loadFile(path: string): Animation		30
+nim	frameCount	nvg/lottie.html#frameCount,Animation	proc frameCount(a: Animation): float64		33
+nim	durationSecs	nvg/lottie.html#durationSecs,Animation	proc durationSecs(a: Animation): float64		36
+nim	size	nvg/lottie.html#size,Animation	proc size(a: Animation): tuple[w, h: int]		39
+nim	renderSurface	nvg/lottie.html#renderSurface,Animation,float64	proc renderSurface(a: Animation; frame: float64): Surface		42

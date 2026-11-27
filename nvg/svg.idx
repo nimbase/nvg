@@ -1,0 +1,6 @@
+nimTitle	svg	nvg/svg.html	module nvg/svg		0
+nim	svgSize	nvg/svg.html#svgSize,string	proc svgSize(data: string): tuple[w, h: float64, ok: bool]		1068
+nim	renderSvg	nvg/svg.html#renderSvg,string,float,float	proc renderSvg(data: string; w = 0.0; h = 0.0): Surface		1087
+nim	renderSvgFile	nvg/svg.html#renderSvgFile,string,float,float	proc renderSvgFile(file: string; w = 0.0; h = 0.0): Surface		1127
+nim	createImageSvg	nvg/svg.html#createImageSvg,Canvas,string,int,int,set[ImageFlag]	proc createImageSvg(c: Canvas; data: string; w, h: int; flags: set[ImageFlag]): int		1134
+nim	createImageSvgFile	nvg/svg.html#createImageSvgFile,Canvas,string,int,int,set[ImageFlag]	proc createImageSvgFile(c: Canvas; file: string; w, h: int; flags: set[ImageFlag]): int		1146

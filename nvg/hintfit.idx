@@ -1,0 +1,6 @@
+nimTitle	hintfit	nvg/hintfit.html	module nvg/hintfit		0
+nim	snapFitXform	nvg/hintfit.html#snapFitXform,Xform	proc snapFitXform(xf: Xform): tuple[ok: bool, sx, sy: float64]		38
+nim	fitGlyphPoints	nvg/hintfit.html#fitGlyphPoints,openArray[DrawOp],float64,float64,float64,float64,float64,float64,float64	proc fitGlyphPoints(ops: openArray[DrawOp]; gx, gy, gs: float64;\n               sx, sy, tx, ty: float64): tuple[pts: seq[tuple[x, y: float64]],\n    fitted: bool]		293
+nim	hintTargetForSize	nvg/hintfit.html#hintTargetForSize,float64	proc hintTargetForSize(ppemPx: float64): Target		446
+nim	tryHintGlyph	nvg/hintfit.html#tryHintGlyph,ShaperFont,uint32,float64,float64,float64	proc tryHintGlyph(shaper: ShaperFont; gid: uint32; sizePx: float64; sx, sy: float64): tuple[\n    ok: bool, contours: seq[HintedContour]]		458
+nim	hintedUserOffset	nvg/hintfit.html#hintedUserOffset,int32,int32,float64,float64	proc hintedUserOffset(hx, hy: int32; sx, sy: float64): tuple[dx, dy: float64]		489
