@@ -195,8 +195,11 @@ when defined(nvgMetal):
     if edges.len == 0: return
     let (x0, y0, x1, y1, ok) = fillBounds(polys, surf, clip)
     if not ok: return
-    for i in 0 ..< b.covBuf.len: b.covBuf[i] = 0
+    for y in y0 .. y1:
+      for x in x0 .. x1:
+        b.covBuf[y * surf.w + x] = 0
     let rowW = x1 - x0 + 1
+    let rowH = y1 - y0 + 1
     var edgeMark = newSeq[bool](rowW)
     var xs: seq[tuple[x: float64, dir: int]] = @[]
     var spans: seq[tuple[a, b: float64]] = @[]
@@ -222,13 +225,14 @@ when defined(nvgMetal):
             0.0
         if cov > 0.0:
           b.covBuf[y * surf.w + x] = float32(cov)
-    b.ctx.upload(surf.pixels)
-    b.ctx.uploadAux(b.covBuf)
+    b.ctx.zeroAux()
+    b.ctx.uploadRect(surf.pixels, x0, y0, rowW, rowH)
+    b.ctx.uploadAuxRect(b.covBuf, x0, y0, rowW, rowH)
     if kind >= 0:
       b.ctx.shadeOver(kind, op, a, w)
     else:
       b.ctx.shadeMulti(multiKind, a, mg0, mg1, mg2, mstops)
-    surf.pixels = b.ctx.readback()
+    b.ctx.readbackRect(surf.pixels, x0, y0, rowW, rowH)
 
 when defined(nvgJit):
   proc newJitBackend*(): JitBackend =

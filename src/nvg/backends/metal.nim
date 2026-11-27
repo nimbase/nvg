@@ -257,6 +257,11 @@ when defined(macosx):
       paramslen: cint) {.importc.}
   proc nvgmtl_upload(p: pointer, slot: cint,
       src: ptr uint8) {.importc.}
+  proc nvgmtl_zero(p: pointer, slot: cint) {.importc.}
+  proc nvgmtl_upload_rect(p: pointer, slot: cint, src: ptr uint8,
+      frameW, x, y, rw, rh: cint) {.importc.}
+  proc nvgmtl_readback_rect(p: pointer, slot: cint, dst: ptr uint8,
+      frameW, x, y, rw, rh: cint) {.importc.}
   proc nvgmtl_copy(p: pointer, dstSlot, srcSlot: cint) {.importc.}
   proc nvgmtl_pattern(p: pointer, px: ptr uint8, w,
       h: cint): cint {.importc.}
@@ -372,6 +377,43 @@ proc uploadAux*(ctx: MetalCtx, cov: openArray[float32]) =
     if cov.len != ctx.w * ctx.h:
       raise newException(ValueError, "aux upload size mismatch")
     nvgmtl_upload(ctx.p, 1, cast[ptr uint8](unsafeAddr cov[0]))
+
+proc zeroAux*(ctx: MetalCtx) =
+  ## Zero the whole aux buffer (Shared storage, no dispatch). Rect
+  ## uploads only refresh the bbox, so stale coverage from an earlier
+  ## draw must be cleared first.
+  when defined(macosx):
+    nvgmtl_zero(ctx.p, 1)
+
+proc uploadRect*(ctx: MetalCtx, pixels: openArray[uint8], x, y, rw,
+    rh: int) =
+  ## Copy a bbox of straight RGBA8 bytes into the pixel buffer
+  ## (full-frame Surface layout); rows outside the box are untouched.
+  when defined(macosx):
+    if pixels.len != ctx.w * ctx.h * 4:
+      raise newException(ValueError, "upload size mismatch")
+    nvgmtl_upload_rect(ctx.p, 0, unsafeAddr pixels[0], cint(ctx.w),
+      cint(x), cint(y), cint(rw), cint(rh))
+
+proc uploadAuxRect*(ctx: MetalCtx, cov: openArray[float32], x, y, rw,
+    rh: int) =
+  ## Copy a bbox of float32 coverage into the aux buffer; rows
+  ## outside the box are untouched (pair with `zeroAux`).
+  when defined(macosx):
+    if cov.len != ctx.w * ctx.h:
+      raise newException(ValueError, "aux upload size mismatch")
+    nvgmtl_upload_rect(ctx.p, 1, cast[ptr uint8](unsafeAddr cov[0]),
+      cint(ctx.w), cint(x), cint(y), cint(rw), cint(rh))
+
+proc readbackRect*(ctx: MetalCtx, dst: var openArray[uint8], x, y, rw,
+    rh: int) =
+  ## Copy a bbox out of the pixel buffer into `dst` (full-frame
+  ## Surface layout) in place; rows outside the box are untouched.
+  when defined(macosx):
+    if dst.len != ctx.w * ctx.h * 4:
+      raise newException(ValueError, "readback size mismatch")
+    nvgmtl_readback_rect(ctx.p, 0, addr dst[0], cint(ctx.w), cint(x),
+      cint(y), cint(rw), cint(rh))
 
 proc shadeOver*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
     w: array[16, cfloat]) =

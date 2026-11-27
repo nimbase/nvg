@@ -5,7 +5,7 @@ const jitSuites = ["t_jit", "t_dash", "t_fillrule", "t_multistop"]
 if projectName() in jitSuites:
   switch("define", "nvgJit")
 # The Metal backend seam (t_metal) is opt-in like the JIT kernels.
-const metalSuites = ["t_metal"]
+const metalSuites = ["t_metal", "metal_rect"]
 if projectName() in metalSuites:
   switch("define", "nvgMetal")
 # The JIT kernels are fixed mul/add/div instruction sequences (never fused).

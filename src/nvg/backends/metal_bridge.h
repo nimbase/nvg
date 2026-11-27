@@ -47,6 +47,20 @@ void nvgmtl_copy(void *ctx, int dstSlot, int srcSlot);
 // No-op on NULL or bad slot.
 void nvgmtl_upload(void *ctx, int slot, const unsigned char *src);
 
+// Zero a whole buffer slot (Shared storage: CPU-side memset, no
+// dispatch). Rect uploads only refresh the bbox, so stale coverage
+// from an earlier draw must be cleared this way first.
+void nvgmtl_zero(void *ctx, int slot);
+
+// Copy rect rows (x, y, rw, rh; 4 bytes/px) between a full-frame image
+// `frameW` pixels wide and a buffer slot. Upload reads `src`,
+// readback writes `dst` in place; rows outside the rect are untouched.
+// No-op on NULL, bad slots, or rects outside the frame.
+void nvgmtl_upload_rect(void *ctx, int slot, const unsigned char *src,
+  int frameW, int x, int y, int rw, int rh);
+void nvgmtl_readback_rect(void *ctx, int slot, unsigned char *dst,
+  int frameW, int x, int y, int rw, int rh);
+
 // Copy buffer `slot` out into dst (must hold w*h*4 bytes).
 // No-op on NULL or bad slot.
 void nvgmtl_readback(void *ctx, int slot, unsigned char *dst);

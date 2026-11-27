@@ -186,6 +186,43 @@ void nvgmtl_readback(void *p, int slot, unsigned char *dst) {
   memcpy(dst, [c->bufs[slot] contents], (size_t)(c->w * c->h * 4));
 }
 
+void nvgmtl_zero(void *p, int slot) {
+  NvgMtlCtx *c = (NvgMtlCtx *)p;
+  if (c == NULL) return;
+  if (slot < 0 || slot >= NVGMTL_NBUFS) return;
+  memset([c->bufs[slot] contents], 0, (size_t)(c->w * c->h * 4));
+}
+
+void nvgmtl_upload_rect(void *p, int slot, const unsigned char *src,
+    int frameW, int x, int y, int rw, int rh) {
+  NvgMtlCtx *c = (NvgMtlCtx *)p;
+  if (c == NULL || src == NULL) return;
+  if (slot < 0 || slot >= NVGMTL_NBUFS) return;
+  if (frameW != c->w || x < 0 || y < 0 || rw <= 0 || rh <= 0) return;
+  if (x + rw > c->w || y + rh > c->h) return;
+  unsigned char *buf = (unsigned char *)[c->bufs[slot] contents];
+  size_t rowBytes = (size_t)rw * 4;
+  for (int i = 0; i < rh; i++) {
+    memcpy(buf + ((size_t)(y + i) * (size_t)c->w + (size_t)x) * 4,
+      src + ((size_t)(y + i) * (size_t)frameW + (size_t)x) * 4, rowBytes);
+  }
+}
+
+void nvgmtl_readback_rect(void *p, int slot, unsigned char *dst,
+    int frameW, int x, int y, int rw, int rh) {
+  NvgMtlCtx *c = (NvgMtlCtx *)p;
+  if (c == NULL || dst == NULL) return;
+  if (slot < 0 || slot >= NVGMTL_NBUFS) return;
+  if (frameW != c->w || x < 0 || y < 0 || rw <= 0 || rh <= 0) return;
+  if (x + rw > c->w || y + rh > c->h) return;
+  unsigned char *buf = (unsigned char *)[c->bufs[slot] contents];
+  size_t rowBytes = (size_t)rw * 4;
+  for (int i = 0; i < rh; i++) {
+    memcpy(dst + ((size_t)(y + i) * (size_t)frameW + (size_t)x) * 4,
+      buf + ((size_t)(y + i) * (size_t)c->w + (size_t)x) * 4, rowBytes);
+  }
+}
+
 int nvgmtl_device_name(void *p, char *dst, int cap) {
   NvgMtlCtx *c = (NvgMtlCtx *)p;
   if (c == NULL || dst == NULL || cap <= 0) return -1;
