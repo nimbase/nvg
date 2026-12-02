@@ -17,10 +17,12 @@ when defined(macosx) and defined(nvgMetal):
     let mb = newMetalBackend(W, H)
     var c = newCanvas(W, H, mb)
     c.setFillColor(rgbf(0.8, 0.1, 0.2))
+    c.beginPath()
     c.rect(10.0, 10.0, 64.0, 64.0)
     c.fill() # warm up pipelines
     let t0 = getMonoTime()
     for i in 0 ..< N:
+      c.beginPath()
       c.rect(100.0, 100.0, 64.0, 64.0)
       c.fill()
     let ns = (getMonoTime() - t0).inNanoseconds div N
