@@ -87,7 +87,9 @@ proc newCanvas*(w, h: int, backend: Backend = nil): Canvas =
 
 proc width*(c: Canvas): int = c.surf.w
 proc height*(c: Canvas): int = c.surf.h
-proc surface*(c: Canvas): Surface = c.surf
+proc surface*(c: Canvas): Surface =
+  c.backend.flush()
+  c.surf
 
 proc state*(c: Canvas): var DrawState = c.states[^1]
 
@@ -96,7 +98,11 @@ proc setPixelRatio*(c: Canvas, ratio: float64) =
   c.tessTol = DefaultTessTol / c.pixelRatio
 
 proc clear*(c: Canvas, col: Color) =
+  # Preserve-then-reset: a batching backend holds un-read draws for a
+  # possibly different surface, so flush it out before resetting.
+  c.backend.flush()
   c.surf.clear(col)
+  c.backend.invalidate()
 
 # --- State stack ---
 
@@ -2363,7 +2369,9 @@ proc stroke*(c: Canvas) =
 # --- Output ---
 
 proc savePng*(c: Canvas, path: string) =
+  c.backend.flush()
   c.surf.savePng(path)
 
 proc encodePng*(c: Canvas): seq[uint8] =
+  c.backend.flush()
   c.surf.encodePng()

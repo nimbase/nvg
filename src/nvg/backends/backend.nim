@@ -23,6 +23,17 @@ type
 
   CpuBackend* = ref object of Backend
 
+method flush*(b: Backend) {.base.} =
+  ## Make `surf` pixels current after async GPU draws (no-op unless
+  ## the backend batches). Call before reading pixels outside the
+  ## draw path (`surface`, `savePng`, direct `.surf` reads).
+  discard
+
+method invalidate*(b: Backend) {.base.} =
+  ## Drop unflushed device state after the surface was reset outside
+  ## the draw path (`clear`). No-op unless the backend batches.
+  discard
+
 when defined(nvgJit):
   type
     JitBackend* = ref object of Backend
@@ -53,14 +64,42 @@ when defined(nvgMetal):
     ## `newCanvas(w, h, newMetalBackend(w, h))`; `close` releases device
     ## resources deterministically (double-close safe), the `MetalCtx`
     ## `=destroy` hook covers a dropped backend.
+    ##
+    ## Batching: shade dispatches are async — consecutive GPU draws
+    ## overlap CPU coverage of draw N+1 with GPU shade of draw N, and
+    ## the device buffer (not `surf.pixels`) carries the latest draws.
+    ## `dirty` marks un-read draws, `dev` the surface the device
+    ## mirrors (nil when untrusted, e.g. after a scalar fallback).
+    ## `flush` syncs + reads everything back; it runs before scalar
+    ## fallbacks, `close`, and canvas `surface`/`savePng`/`encodePng`.
+    ## Direct `.surf` field reads bypass `flush`: call it explicitly
+    ## after a draw batch (all `t_metal` backend tests do).
     ctx*: MetalCtx
     covBuf*: seq[float32]
-
+    dirty*: bool
+    dev*: Surface
   proc newMetalBackend*(w, h: int): MetalBackend =
     MetalBackend(ctx: newMetalCtx(w, h),
       covBuf: newSeq[float32](w * h))
 
+  method flush*(b: MetalBackend) =
+    ## Sync the outstanding shade (if any) and read the whole device
+    ## buffer back into the drawn surface. No-op when clean.
+    if b.dirty and b.dev != nil:
+      b.ctx.sync()
+      b.dev.pixels = b.ctx.readback()
+      b.dirty = false
+
+  method invalidate*(b: MetalBackend) =
+    ## Abandon unflushed device state (the surface was reset; the
+    ## next draw takes the device over wholesale). No sync: the bridge
+    ## self-syncs every later access, and cleared draws are discarded
+    ## by definition.
+    b.dirty = false
+    b.dev = nil
+
   proc close*(b: MetalBackend) =
+    b.flush()
     b.ctx.close()
 
   proc shadeFill(b: MetalBackend, surf: Surface, polys: seq[SubPoly],
@@ -74,7 +113,9 @@ when defined(nvgMetal):
     if a <= 0.0: return
     if b.ctx.w != surf.w or b.ctx.h != surf.h or
         b.covBuf.len != surf.w * surf.h:
+      b.flush()
       fillPolys(surf, polys, paint, alpha, clip, aa, op, rule)
+      b.dev = nil
       return
     var kind = -1
     var w: array[16, cfloat]
@@ -186,7 +227,9 @@ when defined(nvgMetal):
         w[13] = cfloat(pt.img.h)
         w[14] = cfloat(flags)
     if kind < 0 and multiKind < 0:
+      b.flush()
       fillPolys(surf, polys, paint, alpha, clip, aa, op, rule)
+      b.dev = nil
       return
     let edges = buildEdges(polys)
     if edges.len == 0: return
@@ -222,7 +265,19 @@ when defined(nvgMetal):
             0.0
         if cov > 0.0:
           b.covBuf[y * surf.w + x] = float32(cov)
+    if b.dirty and b.dev != surf:
+      # Taking the device over for another surface: preserve the
+      # abandoned surf's draws first (backend sharing across canvases
+      # stays correct, at a switch cost).
+      b.flush()
+    if b.dev != surf:
+      # Device content is unrelated (first draw, post-clear, post
+      # fallback): take it over wholesale.
+      b.ctx.upload(surf.pixels)
+      b.dev = surf
     b.ctx.zeroAux()
+    # The bbox refresh runs every draw: ~1us, and robust to direct
+    # `surf` pixel writes outside the backend protocol.
     b.ctx.uploadRect(surf.pixels, x0, y0, rowW, rowH)
     b.ctx.uploadAuxRect(b.covBuf, x0, y0, rowW, rowH)
     if kind >= 0:
@@ -230,7 +285,7 @@ when defined(nvgMetal):
     else:
       b.ctx.shadeMulti(multiKind, op, a, mg0, mg1, mg2, mstops,
         paint.map)
-    b.ctx.readbackRect(surf.pixels, x0, y0, rowW, rowH)
+    b.dirty = true
 
 when defined(nvgJit):
   proc newJitBackend*(): JitBackend =

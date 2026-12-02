@@ -187,6 +187,7 @@ test "metal backend canvas fill matches cpu":
     gpu.setFillColor(rgbf(1, 0, 0))
     gpu.rect(2.5, 3.5, 10, 7)
     gpu.fill()
+    mb.flush()
     let a = cpu.surf.pixels
     let g = gpu.surf.pixels
     check a.len == g.len
@@ -215,6 +216,7 @@ test "metal backend canvas stroke matches cpu":
     gpu.setStrokeWidth(3.0)
     gpu.rect(4.5, 4.5, 12, 12)
     gpu.stroke()
+    mb.flush()
     let a = cpu.surf.pixels
     let g = gpu.surf.pixels
     var maxDiff = 0
@@ -241,6 +243,7 @@ test "metal backend shades linear paint on gpu":
     gpu.setFillPaint(p)
     gpu.rect(0, 0, 16, 16)
     gpu.fill()
+    mb.flush()
     var maxDiff = 0
     for i in 0 ..< cpu.surf.pixels.len:
       let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
@@ -269,6 +272,7 @@ test "metal backend shades multi-stop linear on gpu":
     gpu.setFillPaint(p)
     gpu.rect(0, 0, 16, 16)
     gpu.fill()
+    mb.flush()
     var maxDiff = 0
     for i in 0 ..< cpu.surf.pixels.len:
       let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
@@ -306,6 +310,7 @@ test "metal backend shades multi-stop radial and box on gpu":
       gpu.setFillPaint(p)
       gpu.rect(0, 0, 16, 16)
       gpu.fill()
+      mb.flush()
       var maxDiff = 0
       for i in 0 ..< cpu.surf.pixels.len:
         let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
@@ -335,6 +340,7 @@ test "metal backend shades hard stops on gpu":
     gpu.setFillPaint(p)
     gpu.rect(0, 0, 16, 16)
     gpu.fill()
+    mb.flush()
     var maxDiff = 0
     for i in 0 ..< cpu.surf.pixels.len:
       let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
@@ -374,6 +380,7 @@ test "metal backend shades multi-stop under blend ops on gpu":
       gpu.setCompositeOp(op)
       gpu.rect(2.5, 2.5, 11, 11)
       gpu.fill()
+      mb.flush()
       var maxDiff = 0
       for i in 0 ..< cpu.surf.pixels.len:
         let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
@@ -393,6 +400,7 @@ test "metal backend shades multi-stop under blend ops on gpu":
       gpu.setCompositeOp(op)
       gpu.rect(2.5, 2.5, 11, 11)
       gpu.fill()
+      mb.flush()
       var maxDiff = 0
       for i in 0 ..< cpu.surf.pixels.len:
         let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
@@ -454,6 +462,7 @@ test "metal backend shades mapped gradients on gpu":
         cpu.fill()
         gpu.rect(1, 1, 22, 22)
         gpu.fill()
+        mb.flush()
         var maxDiff = 0
         for i in 0 ..< cpu.surf.pixels.len:
           let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
@@ -482,6 +491,7 @@ test "metal backend falls back past 8 stops":
     gpu.setFillPaint(p)
     gpu.rect(0, 0, 16, 16)
     gpu.fill()
+    mb.flush()
     check gpu.surf.pixels == cpu.surf.pixels
   else:
     skip()
@@ -501,6 +511,7 @@ test "metal backend shades radial paint on gpu":
     gpu.setFillPaint(p)
     gpu.rect(0, 0, 16, 16)
     gpu.fill()
+    mb.flush()
     var maxDiff = 0
     for i in 0 ..< cpu.surf.pixels.len:
       let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
@@ -525,6 +536,7 @@ test "metal backend shades box paint on gpu":
     gpu.setFillPaint(p)
     gpu.rect(2.5, 2.5, 11, 11)
     gpu.fill()
+    mb.flush()
     var maxDiff = 0
     for i in 0 ..< cpu.surf.pixels.len:
       let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
@@ -560,6 +572,7 @@ test "metal backend shades pattern paints on gpu":
       gpu.setFillPaint(p)
       gpu.rect(0.5, 0.5, 7, 7)
       gpu.fill()
+      mb.flush()
       var maxDiff = 0
       for i in 0 ..< cpu.surf.pixels.len:
         let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
@@ -608,6 +621,7 @@ test "metal backend shades mapped patterns on gpu":
         cpu.fill()
         gpu.rect(0.5, 0.5, 11, 11)
         gpu.fill()
+        mb.flush()
         var maxDiff = 0
         for i in 0 ..< cpu.surf.pixels.len:
           let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
@@ -647,6 +661,7 @@ test "metal backend shades blend ops on gpu":
           gpu.setCompositeOp(op)
           gpu.rect(2.5, 2.5, 11, 11)
           gpu.fill()
+          mb.flush()
           var maxDiff = 0
           for i in 0 ..< cpu.surf.pixels.len:
             let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
@@ -666,6 +681,7 @@ test "metal backend shades blend ops on gpu":
           gpu.setCompositeOp(op)
           gpu.rect(2.5, 2.5, 11, 11)
           gpu.fill()
+          mb.flush()
           var maxDiff = 0
           for i in 0 ..< cpu.surf.pixels.len:
             let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
@@ -687,6 +703,7 @@ test "metal backend shades blend ops on gpu":
     gpu.setCompositeOp(coMultiply)
     gpu.rect(3.5, 3.5, 9, 9)
     gpu.stroke()
+    mb.flush()
     var maxDiff = 0
     for i in 0 ..< cpu.surf.pixels.len:
       let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))

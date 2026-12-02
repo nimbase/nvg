@@ -15,6 +15,10 @@
   id<MTLComputePipelineState> pipes[NVGMTL_SLOTS];
   id<MTLBuffer> bufs[NVGMTL_NBUFS];
   id<MTLTexture> pat;
+  // Last async dispatch not yet waited on (nil when fully idle).
+  // At most one is ever outstanding: every enqueue and every CPU
+  // buffer access waits it out first (see syncInflight).
+  id<MTLCommandBuffer> inflight;
   int w;
   int h;
 }
@@ -48,6 +52,7 @@ void *nvgmtl_create(int w, int h) {
         return NULL;
       }
     }
+    c->inflight = nil;
     c->w = w;
     c->h = h;
     return (void *)c;
@@ -58,12 +63,29 @@ void nvgmtl_destroy(void *p) {
   if (p == NULL) return;
   @autoreleasepool {
     NvgMtlCtx *c = (NvgMtlCtx *)p;
+    if (c->inflight != nil) {
+      [c->inflight waitUntilCompleted];
+      [c->inflight release];
+      c->inflight = nil;
+    }
     [c->dev release];
     [c->queue release];
     for (int i = 0; i < NVGMTL_SLOTS; i++) [c->pipes[i] release];
     for (int i = 0; i < NVGMTL_NBUFS; i++) [c->bufs[i] release];
     [c->pat release];
     [c release];
+  }
+}
+
+// Wait out the outstanding async dispatch, if any. Called with the
+// pool active at the top of every enqueue and every CPU buffer
+// access, so Shared-storage memcpys never race an in-flight kernel
+// and at most one dispatch is ever outstanding.
+static void syncInflight(NvgMtlCtx *c) {
+  if (c->inflight != nil) {
+    [c->inflight waitUntilCompleted];
+    [c->inflight release];
+    c->inflight = nil;
   }
 }
 
@@ -109,6 +131,7 @@ void nvgmtl_fill(void *p, int slot, const void *params, int paramslen) {
     NvgMtlCtx *c = (NvgMtlCtx *)p;
     if (c == NULL || slot < 0 || slot >= NVGMTL_SLOTS) return;
     if (c->pipes[slot] == nil) return;
+    syncInflight(c);
     uint32_t dims[2] = {(uint32_t)c->w, (uint32_t)c->h};
     id<MTLCommandBuffer> cb = [c->queue commandBuffer];
     id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
@@ -134,10 +157,54 @@ void nvgmtl_fill(void *p, int slot, const void *params, int paramslen) {
   }
 }
 
+// Async twin of `nvgmtl_fill`: the previous dispatch (if any) is
+// waited out, the new one is committed and retained as inflight, and
+// control returns immediately. Pair with `nvgmtl_sync` before reading
+// results back (every other bridge entry already syncs, so only an
+// explicit result read needs it).
+void nvgmtl_fill_async(void *p, int slot, const void *params,
+    int paramslen) {
+  @autoreleasepool {
+    NvgMtlCtx *c = (NvgMtlCtx *)p;
+    if (c == NULL || slot < 0 || slot >= NVGMTL_SLOTS) return;
+    if (c->pipes[slot] == nil) return;
+    syncInflight(c);
+    uint32_t dims[2] = {(uint32_t)c->w, (uint32_t)c->h};
+    id<MTLCommandBuffer> cb = [c->queue commandBuffer];
+    id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
+    [ce setComputePipelineState:c->pipes[slot]];
+    [ce setBuffer:c->bufs[0] offset:0 atIndex:0];
+    if (params != NULL && paramslen > 0)
+      [ce setBytes:params length:(NSUInteger)paramslen atIndex:1];
+    [ce setBytes:dims length:sizeof(dims) atIndex:2];
+    [ce setBuffer:c->bufs[1] offset:0 atIndex:3];
+    [ce setBuffer:c->bufs[2] offset:0 atIndex:4];
+    [ce setTexture:c->pat atIndex:0];
+    NSUInteger tx = (NSUInteger)c->w < 16 ? (NSUInteger)c->w : 16;
+    NSUInteger ty = (NSUInteger)c->h < 16 ? (NSUInteger)c->h : 16;
+    [ce dispatchThreads:MTLSizeMake((NSUInteger)c->w, (NSUInteger)c->h, 1)
+        threadsPerThreadgroup:MTLSizeMake(tx, ty, 1)];
+    [ce endEncoding];
+    [cb commit];
+    c->inflight = [cb retain];
+    [cb release];
+  }
+}
+
+// Wait out the outstanding async dispatch, if any. No-op when idle.
+void nvgmtl_sync(void *p) {
+  @autoreleasepool {
+    NvgMtlCtx *c = (NvgMtlCtx *)p;
+    if (c == NULL) return;
+    syncInflight(c);
+  }
+}
+
 int nvgmtl_pattern(void *p, const unsigned char *px, int w, int h) {
   @autoreleasepool {
     NvgMtlCtx *c = (NvgMtlCtx *)p;
     if (c == NULL || px == NULL || w <= 0 || h <= 0) return -1;
+    syncInflight(c);
     MTLTextureDescriptor *td =
         [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
                                                            width:w height:h
@@ -161,6 +228,7 @@ void nvgmtl_copy(void *p, int dstSlot, int srcSlot) {
     if (c == NULL) return;
     if (dstSlot < 0 || dstSlot >= NVGMTL_NBUFS) return;
     if (srcSlot < 0 || srcSlot >= NVGMTL_NBUFS) return;
+    syncInflight(c);
     id<MTLCommandBuffer> cb = [c->queue commandBuffer];
     id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
     [bl copyFromBuffer:c->bufs[srcSlot] sourceOffset:0
@@ -173,53 +241,68 @@ void nvgmtl_copy(void *p, int dstSlot, int srcSlot) {
 }
 
 void nvgmtl_upload(void *p, int slot, const unsigned char *src) {
-  NvgMtlCtx *c = (NvgMtlCtx *)p;
-  if (c == NULL || src == NULL) return;
-  if (slot < 0 || slot >= NVGMTL_NBUFS) return;
-  memcpy([c->bufs[slot] contents], src, (size_t)(c->w * c->h * 4));
+  @autoreleasepool {
+    NvgMtlCtx *c = (NvgMtlCtx *)p;
+    if (c == NULL || src == NULL) return;
+    if (slot < 0 || slot >= NVGMTL_NBUFS) return;
+    syncInflight(c);
+    memcpy([c->bufs[slot] contents], src, (size_t)(c->w * c->h * 4));
+  }
 }
 
 void nvgmtl_readback(void *p, int slot, unsigned char *dst) {
-  NvgMtlCtx *c = (NvgMtlCtx *)p;
-  if (c == NULL || dst == NULL) return;
-  if (slot < 0 || slot >= NVGMTL_NBUFS) return;
-  memcpy(dst, [c->bufs[slot] contents], (size_t)(c->w * c->h * 4));
+  @autoreleasepool {
+    NvgMtlCtx *c = (NvgMtlCtx *)p;
+    if (c == NULL || dst == NULL) return;
+    if (slot < 0 || slot >= NVGMTL_NBUFS) return;
+    syncInflight(c);
+    memcpy(dst, [c->bufs[slot] contents], (size_t)(c->w * c->h * 4));
+  }
 }
 
 void nvgmtl_zero(void *p, int slot) {
-  NvgMtlCtx *c = (NvgMtlCtx *)p;
-  if (c == NULL) return;
-  if (slot < 0 || slot >= NVGMTL_NBUFS) return;
-  memset([c->bufs[slot] contents], 0, (size_t)(c->w * c->h * 4));
+  @autoreleasepool {
+    NvgMtlCtx *c = (NvgMtlCtx *)p;
+    if (c == NULL) return;
+    if (slot < 0 || slot >= NVGMTL_NBUFS) return;
+    syncInflight(c);
+    memset([c->bufs[slot] contents], 0, (size_t)(c->w * c->h * 4));
+  }
 }
 
 void nvgmtl_upload_rect(void *p, int slot, const unsigned char *src,
     int frameW, int x, int y, int rw, int rh) {
-  NvgMtlCtx *c = (NvgMtlCtx *)p;
-  if (c == NULL || src == NULL) return;
-  if (slot < 0 || slot >= NVGMTL_NBUFS) return;
-  if (frameW != c->w || x < 0 || y < 0 || rw <= 0 || rh <= 0) return;
-  if (x + rw > c->w || y + rh > c->h) return;
-  unsigned char *buf = (unsigned char *)[c->bufs[slot] contents];
-  size_t rowBytes = (size_t)rw * 4;
-  for (int i = 0; i < rh; i++) {
-    memcpy(buf + ((size_t)(y + i) * (size_t)c->w + (size_t)x) * 4,
-      src + ((size_t)(y + i) * (size_t)frameW + (size_t)x) * 4, rowBytes);
+  @autoreleasepool {
+    NvgMtlCtx *c = (NvgMtlCtx *)p;
+    if (c == NULL || src == NULL) return;
+    if (slot < 0 || slot >= NVGMTL_NBUFS) return;
+    if (frameW != c->w || x < 0 || y < 0 || rw <= 0 || rh <= 0) return;
+    if (x + rw > c->w || y + rh > c->h) return;
+    syncInflight(c);
+    unsigned char *buf = (unsigned char *)[c->bufs[slot] contents];
+    size_t rowBytes = (size_t)rw * 4;
+    for (int i = 0; i < rh; i++) {
+      memcpy(buf + ((size_t)(y + i) * (size_t)c->w + (size_t)x) * 4,
+        src + ((size_t)(y + i) * (size_t)frameW + (size_t)x) * 4, rowBytes);
+    }
   }
 }
 
 void nvgmtl_readback_rect(void *p, int slot, unsigned char *dst,
     int frameW, int x, int y, int rw, int rh) {
-  NvgMtlCtx *c = (NvgMtlCtx *)p;
-  if (c == NULL || dst == NULL) return;
-  if (slot < 0 || slot >= NVGMTL_NBUFS) return;
-  if (frameW != c->w || x < 0 || y < 0 || rw <= 0 || rh <= 0) return;
-  if (x + rw > c->w || y + rh > c->h) return;
-  unsigned char *buf = (unsigned char *)[c->bufs[slot] contents];
-  size_t rowBytes = (size_t)rw * 4;
-  for (int i = 0; i < rh; i++) {
-    memcpy(dst + ((size_t)(y + i) * (size_t)frameW + (size_t)x) * 4,
-      buf + ((size_t)(y + i) * (size_t)c->w + (size_t)x) * 4, rowBytes);
+  @autoreleasepool {
+    NvgMtlCtx *c = (NvgMtlCtx *)p;
+    if (c == NULL || dst == NULL) return;
+    if (slot < 0 || slot >= NVGMTL_NBUFS) return;
+    if (frameW != c->w || x < 0 || y < 0 || rw <= 0 || rh <= 0) return;
+    if (x + rw > c->w || y + rh > c->h) return;
+    syncInflight(c);
+    unsigned char *buf = (unsigned char *)[c->bufs[slot] contents];
+    size_t rowBytes = (size_t)rw * 4;
+    for (int i = 0; i < rh; i++) {
+      memcpy(dst + ((size_t)(y + i) * (size_t)frameW + (size_t)x) * 4,
+        buf + ((size_t)(y + i) * (size_t)c->w + (size_t)x) * 4, rowBytes);
+    }
   }
 }
 

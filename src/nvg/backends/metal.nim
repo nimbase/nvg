@@ -274,6 +274,9 @@ when defined(macosx):
       srclen: cint, name: cstring, namelen: cint): cint {.importc.}
   proc nvgmtl_fill(p: pointer, slot: cint, params: pointer,
       paramslen: cint) {.importc.}
+  proc nvgmtl_fill_async(p: pointer, slot: cint, params: pointer,
+      paramslen: cint) {.importc.}
+  proc nvgmtl_sync(p: pointer) {.importc.}
   proc nvgmtl_upload(p: pointer, slot: cint,
       src: ptr uint8) {.importc.}
   proc nvgmtl_zero(p: pointer, slot: cint) {.importc.}
@@ -453,13 +456,24 @@ proc shadeOver*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
   ## in user space like scalar `sample` (identity costs nothing:
   ## q = pc exactly in float32). Op ordinal passes through like
   ## `compBlend`.
+  ##
+  ## Async: the dispatch is committed without waiting (the previous
+  ## one is waited out first); call `sync` before assuming results
+  ## are visible. The bridge self-syncs every CPU buffer access, so
+  ## only a skipped readback (batching, see `MetalBackend`) can
+  ## observe stale data.
   when defined(macosx):
     var u = ShadeJob(kind: cuint(kind), op: cuint(ord(op)),
       alpha: cfloat(alpha), pad: cfloat(0), w: w,
       mapA: [cfloat(map[0]), cfloat(map[2])],
       mapB: [cfloat(map[1]), cfloat(map[3])],
       mapT: [cfloat(map[4]), cfloat(map[5])])
-    nvgmtl_fill(ctx.p, cint(MSlotShade), addr u, cint(sizeof(u)))
+    nvgmtl_fill_async(ctx.p, cint(MSlotShade), addr u, cint(sizeof(u)))
+
+proc sync*(ctx: MetalCtx) =
+  ## Wait out the outstanding async shade, if any. No-op when idle.
+  when defined(macosx):
+    nvgmtl_sync(ctx.p)
 
 proc shadeMulti*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
     g0, g1, g2: array[2, float64], stops: openArray[GradientStop],
@@ -469,7 +483,8 @@ proc shadeMulti*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
   ## like `shadeOver`. Geometry like `shadeOver`; `stops` are the
   ## normalized constructor lists, capped at `MaxShadeStops`.
   ## 2 LSB allowance like the source-over tests (float32 stop sampling
-  ## + blend).
+  ## + blend). Async like `shadeOver`; pair with `sync` (see
+  ## `MetalBackend` batching).
   when defined(macosx):
     var u = MultiParams(kind: cuint(kind), alpha: cfloat(alpha),
       g0: [cfloat(g0[0]), cfloat(g0[1])],
@@ -483,7 +498,8 @@ proc shadeMulti*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
       u.pos[i] = cfloat(stops[i].pos)
       u.col[i] = [cfloat(stops[i].color.r), cfloat(stops[i].color.g),
         cfloat(stops[i].color.b), cfloat(stops[i].color.a)]
-    nvgmtl_fill(ctx.p, cint(MSlotShadeMulti), addr u, cint(sizeof(u)))
+    nvgmtl_fill_async(ctx.p, cint(MSlotShadeMulti), addr u,
+      cint(sizeof(u)))
 
 proc setPattern*(ctx: MetalCtx, img: Image) =
   ## Upload `img` pixels as the pattern texture.

@@ -32,7 +32,21 @@ int nvgmtl_build(void *ctx, int slot, const char *src, int srclen,
 
 // Dispatch `slot` over w*h threads; `params` (paramslen bytes, may be
 // NULL with 0) is visible as buffer(1), dims as buffer(2).
+// Synchronous: the previous async dispatch is waited out first.
 void nvgmtl_fill(void *ctx, int slot, const void *params, int paramslen);
+
+// Async twin of `nvgmtl_fill`: waits out the previous dispatch, then
+// commits without waiting and returns immediately, retaining the
+// command buffer as inflight. At most one dispatch is outstanding;
+// every other bridge entry syncs it first, so only an explicit result
+// read needs `nvgmtl_sync` beforehand (readbacks sync internally, so
+// even those are safe — sync-then-read only matters for batching
+// protocols that skip the readback).
+void nvgmtl_fill_async(void *ctx, int slot, const void *params,
+  int paramslen);
+
+// Wait out the outstanding async dispatch, if any. No-op when idle.
+void nvgmtl_sync(void *ctx);
 
 // Create/replace the pattern texture from straight RGBA8 bytes
 // (Shared storage, CPU-uploaded; GPU texture reads are the tested
