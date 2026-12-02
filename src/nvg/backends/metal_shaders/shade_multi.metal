@@ -107,14 +107,15 @@ float3 msetsatM(float3 c, float s) {
 }
 kernel void shade_multi(device uchar4 *io [[buffer(0)]],
                         constant MultiP &u [[buffer(1)]],
-                        constant uint2 &dims [[buffer(2)]],
+                        constant uint4 &dims [[buffer(2)]],
                         device float *cov [[buffer(3)]],
                         uint2 gid [[thread_position_in_grid]]) {
-  if (gid.x >= dims.x || gid.y >= dims.y) return;
-  uint i = gid.y * dims.x + gid.x;
+  uint2 xy = gid + uint2(dims.z, dims.w);
+  if (xy.x >= dims.x || xy.y >= dims.y) return;
+  uint i = xy.y * dims.x + xy.x;
   float c = cov[i];
   if (c <= 0.0) return;
-  float2 pc = float2(gid) + 0.5;
+  float2 pc = float2(xy) + 0.5;
   float2 pu = float2(dot(u.mapA, pc) + u.mapT.x,
                      dot(u.mapB, pc) + u.mapT.y);
   float t = 0.0;

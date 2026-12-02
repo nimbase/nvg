@@ -167,15 +167,16 @@ float3 msetsat(float3 c, float s) {
 }
 kernel void shade(device uchar4 *io [[buffer(0)]],
                   constant ShadeU &u [[buffer(1)]],
-                  constant uint2 &dims [[buffer(2)]],
+                  constant uint4 &dims [[buffer(2)]],
                   device float *cov [[buffer(3)]],
                   texture2d<float, access::read> img [[texture(0)]],
                   uint2 gid [[thread_position_in_grid]]) {
-  if (gid.x >= dims.x || gid.y >= dims.y) return;
-  uint i = gid.y * dims.x + gid.x;
+  uint2 xy = gid + uint2(dims.z, dims.w);
+  if (xy.x >= dims.x || xy.y >= dims.y) return;
+  uint i = xy.y * dims.x + xy.x;
   float c = cov[i];
   if (c <= 0.0) return;
-  float4 src = sheval(gid, u, img);
+  float4 src = sheval(xy, u, img);
   float4 dd = float4(io[i]) * (1.0 / 255.0);
   float sa = clamp(src.a * u.alpha, 0.0, 1.0) * clamp(c, 0.0, 1.0);
   if (u.op == 0u) {

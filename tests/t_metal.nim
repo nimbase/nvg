@@ -472,6 +472,44 @@ test "metal backend shades mapped gradients on gpu":
   else:
     skip()
 
+test "metal backend shades sub-rect via bbox dispatch":
+  # Odd origin + partial size exercises the origin-aware kernels
+  # (dims.zw offset); solid is byte-identical, gradients bounded.
+  when defined(macosx) and defined(nvgMetal):
+    const W = 48
+    const H = 40
+    let mb = newMetalBackend(W, H)
+    defer: mb.close()
+    var cpu = newCanvas(W, H)
+    cpu.setFillColor(rgbf(0.2, 0.6, 0.3))
+    cpu.rect(17, 9, 13, 21)
+    cpu.fill()
+    var gpu = newCanvas(W, H, mb)
+    gpu.setFillColor(rgbf(0.2, 0.6, 0.3))
+    gpu.rect(17, 9, 13, 21)
+    gpu.fill()
+    mb.flush()
+    check gpu.surf.pixels == cpu.surf.pixels
+    let lin = linearGradient(17, 9, 30, 30, rgbf(0, 0, 0),
+      rgbf(1, 1, 1))
+    var cpu2 = newCanvas(W, H)
+    cpu2.setFillPaint(lin)
+    cpu2.rect(17, 9, 13, 21)
+    cpu2.fill()
+    var gpu2 = newCanvas(W, H, mb)
+    gpu2.setFillPaint(lin)
+    gpu2.rect(17, 9, 13, 21)
+    gpu2.fill()
+    mb.flush()
+    var maxDiff = 0
+    for i in 0 ..< cpu2.surf.pixels.len:
+      let d = abs(int(gpu2.surf.pixels[i]) - int(cpu2.surf.pixels[i]))
+      if d > maxDiff:
+        maxDiff = d
+    check maxDiff <= 1
+  else:
+    skip()
+
 test "metal backend falls back past 8 stops":
   when defined(macosx) and defined(nvgMetal):
     const W = 16

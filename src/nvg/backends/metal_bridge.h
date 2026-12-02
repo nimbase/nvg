@@ -31,9 +31,16 @@ int nvgmtl_build(void *ctx, int slot, const char *src, int srclen,
   const char *name, int namelen);
 
 // Dispatch `slot` over w*h threads; `params` (paramslen bytes, may be
-// NULL with 0) is visible as buffer(1), dims as buffer(2).
+// NULL with 0) is visible as buffer(1), dims + origin as buffer(2).
 // Synchronous: the previous async dispatch is waited out first.
 void nvgmtl_fill(void *ctx, int slot, const void *params, int paramslen);
+
+// Rect-scoped twin: dispatches only rw*rh threads at device offset
+// (ox, oy); kernels add the origin to their thread id (dims.zw carry
+// it, so only origin-aware kernels can use this). Empty or
+// out-of-range rects are a no-op. Synchronous like `nvgmtl_fill`.
+void nvgmtl_fill_at(void *ctx, int slot, const void *params,
+  int paramslen, int ox, int oy, int rw, int rh);
 
 // Async twin of `nvgmtl_fill`: waits out the previous dispatch, then
 // commits without waiting and returns immediately, retaining the
@@ -44,6 +51,11 @@ void nvgmtl_fill(void *ctx, int slot, const void *params, int paramslen);
 // protocols that skip the readback).
 void nvgmtl_fill_async(void *ctx, int slot, const void *params,
   int paramslen);
+
+// Async rect-scoped twin (`fill_at` dispatch, `fill_async` waiting).
+// Empty or out-of-range rects are a no-op.
+void nvgmtl_fill_async_at(void *ctx, int slot, const void *params,
+  int paramslen, int ox, int oy, int rw, int rh);
 
 // Wait out the outstanding async dispatch, if any. No-op when idle.
 void nvgmtl_sync(void *ctx);

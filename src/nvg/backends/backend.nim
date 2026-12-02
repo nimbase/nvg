@@ -281,10 +281,10 @@ when defined(nvgMetal):
     b.ctx.uploadRect(surf.pixels, x0, y0, rowW, rowH)
     b.ctx.uploadAuxRect(b.covBuf, x0, y0, rowW, rowH)
     if kind >= 0:
-      b.ctx.shadeOver(kind, op, a, w, paint.map)
+      b.ctx.shadeOver(kind, op, a, w, paint.map, x0, y0, rowW, rowH)
     else:
       b.ctx.shadeMulti(multiKind, op, a, mg0, mg1, mg2, mstops,
-        paint.map)
+        paint.map, x0, y0, rowW, rowH)
     b.dirty = true
 
 when defined(nvgJit):

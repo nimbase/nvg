@@ -276,6 +276,8 @@ when defined(macosx):
       paramslen: cint) {.importc.}
   proc nvgmtl_fill_async(p: pointer, slot: cint, params: pointer,
       paramslen: cint) {.importc.}
+  proc nvgmtl_fill_async_at(p: pointer, slot: cint, params: pointer,
+      paramslen, x, y, rw, rh: cint) {.importc.}
   proc nvgmtl_sync(p: pointer) {.importc.}
   proc nvgmtl_upload(p: pointer, slot: cint,
       src: ptr uint8) {.importc.}
@@ -444,7 +446,7 @@ proc readbackRect*(ctx: MetalCtx, dst: var openArray[uint8], x, y, rw,
       cint(y), cint(rw), cint(rh))
 
 proc shadeOver*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
-    w: array[16, cfloat], map: Xform) =
+    w: array[16, cfloat], map: Xform, x, y, rw, rh: int) =
   ## Coverage-driven composite for any paint kind under any `CompOp`
   ## (see `shadeMsl`). Payload `w` packs the paint params: solid:
   ## w0 = color; linear: w0.xy = s, w0.zw = e, w1 = c0, w2 = c1;
@@ -455,7 +457,9 @@ proc shadeOver*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
   ## selecting bilinear. `map` is the paint device-to-user map sampled
   ## in user space like scalar `sample` (identity costs nothing:
   ## q = pc exactly in float32). Op ordinal passes through like
-  ## `compBlend`.
+  ## `compBlend`. `(x, y, rw, rh)` scopes the dispatch to the draw
+  ## bbox (kernels add the origin to their thread id); the coverage
+  ## buffer stays full-frame.
   ##
   ## Async: the dispatch is committed without waiting (the previous
   ## one is waited out first); call `sync` before assuming results
@@ -468,7 +472,8 @@ proc shadeOver*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
       mapA: [cfloat(map[0]), cfloat(map[2])],
       mapB: [cfloat(map[1]), cfloat(map[3])],
       mapT: [cfloat(map[4]), cfloat(map[5])])
-    nvgmtl_fill_async(ctx.p, cint(MSlotShade), addr u, cint(sizeof(u)))
+    nvgmtl_fill_async_at(ctx.p, cint(MSlotShade), addr u,
+      cint(sizeof(u)), cint(x), cint(y), cint(rw), cint(rh))
 
 proc sync*(ctx: MetalCtx) =
   ## Wait out the outstanding async shade, if any. No-op when idle.
@@ -477,10 +482,11 @@ proc sync*(ctx: MetalCtx) =
 
 proc shadeMulti*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
     g0, g1, g2: array[2, float64], stops: openArray[GradientStop],
-    map: Xform) =
+    map: Xform, x, y, rw, rh: int) =
   ## Multi-stop shade for linear (1), radial (2) and box (3) paints
   ## (see `shadeMultiMsl`) under any `CompOp`, sampling through `map`
-  ## like `shadeOver`. Geometry like `shadeOver`; `stops` are the
+  ## like `shadeOver`. `(x, y, rw, rh)` scopes the dispatch to the
+  ## draw bbox like `shadeOver`. Geometry like `shadeOver`; `stops` are the
   ## normalized constructor lists, capped at `MaxShadeStops`.
   ## 2 LSB allowance like the source-over tests (float32 stop sampling
   ## + blend). Async like `shadeOver`; pair with `sync` (see
@@ -498,8 +504,8 @@ proc shadeMulti*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
       u.pos[i] = cfloat(stops[i].pos)
       u.col[i] = [cfloat(stops[i].color.r), cfloat(stops[i].color.g),
         cfloat(stops[i].color.b), cfloat(stops[i].color.a)]
-    nvgmtl_fill_async(ctx.p, cint(MSlotShadeMulti), addr u,
-      cint(sizeof(u)))
+    nvgmtl_fill_async_at(ctx.p, cint(MSlotShadeMulti), addr u,
+      cint(sizeof(u)), cint(x), cint(y), cint(rw), cint(rh))
 
 proc setPattern*(ctx: MetalCtx, img: Image) =
   ## Upload `img` pixels as the pattern texture.

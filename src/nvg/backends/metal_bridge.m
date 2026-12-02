@@ -126,34 +126,57 @@ int nvgmtl_build(void *p, int slot, const char *src, int srclen,
   }
 }
 
+static void dispatchInner(NvgMtlCtx *c, int slot, const void *params,
+    int paramslen, int ox, int oy, int rw, int rh, int wait) {
+  syncInflight(c);
+  uint32_t dims[4] = {(uint32_t)c->w, (uint32_t)c->h,
+    (uint32_t)ox, (uint32_t)oy};
+  id<MTLCommandBuffer> cb = [c->queue commandBuffer];
+  id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
+  [ce setComputePipelineState:c->pipes[slot]];
+  [ce setBuffer:c->bufs[0] offset:0 atIndex:0];
+  if (params != NULL && paramslen > 0)
+    [ce setBytes:params length:(NSUInteger)paramslen atIndex:1];
+  [ce setBytes:dims length:sizeof(dims) atIndex:2];
+  // Aux doubles as full-size byte scratch (e.g. the blur passes
+  // ping-pong RGBA8 through it); bufs[2] is spare (e.g. unsharp
+  // keeps the original there). Kernels that ignore a binding
+  // simply never declare it.
+  [ce setBuffer:c->bufs[1] offset:0 atIndex:3];
+  [ce setBuffer:c->bufs[2] offset:0 atIndex:4];
+  [ce setTexture:c->pat atIndex:0];
+  NSUInteger tx = (NSUInteger)rw < 16 ? (NSUInteger)rw : 16;
+  NSUInteger ty = (NSUInteger)rh < 16 ? (NSUInteger)rh : 16;
+  [ce dispatchThreads:MTLSizeMake((NSUInteger)rw, (NSUInteger)rh, 1)
+      threadsPerThreadgroup:MTLSizeMake(tx, ty, 1)];
+  [ce endEncoding];
+  [cb commit];
+  if (wait) {
+    [cb waitUntilCompleted];
+  } else {
+    c->inflight = [cb retain];
+    [cb release];
+  }
+}
+
 void nvgmtl_fill(void *p, int slot, const void *params, int paramslen) {
   @autoreleasepool {
     NvgMtlCtx *c = (NvgMtlCtx *)p;
     if (c == NULL || slot < 0 || slot >= NVGMTL_SLOTS) return;
     if (c->pipes[slot] == nil) return;
-    syncInflight(c);
-    uint32_t dims[2] = {(uint32_t)c->w, (uint32_t)c->h};
-    id<MTLCommandBuffer> cb = [c->queue commandBuffer];
-    id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
-    [ce setComputePipelineState:c->pipes[slot]];
-    [ce setBuffer:c->bufs[0] offset:0 atIndex:0];
-    if (params != NULL && paramslen > 0)
-      [ce setBytes:params length:(NSUInteger)paramslen atIndex:1];
-    [ce setBytes:dims length:sizeof(dims) atIndex:2];
-    // Aux doubles as full-size byte scratch (e.g. the blur passes
-    // ping-pong RGBA8 through it); bufs[2] is spare (e.g. unsharp
-    // keeps the original there). Kernels that ignore a binding
-    // simply never declare it.
-    [ce setBuffer:c->bufs[1] offset:0 atIndex:3];
-    [ce setBuffer:c->bufs[2] offset:0 atIndex:4];
-    [ce setTexture:c->pat atIndex:0];
-    NSUInteger tx = (NSUInteger)c->w < 16 ? (NSUInteger)c->w : 16;
-    NSUInteger ty = (NSUInteger)c->h < 16 ? (NSUInteger)c->h : 16;
-    [ce dispatchThreads:MTLSizeMake((NSUInteger)c->w, (NSUInteger)c->h, 1)
-        threadsPerThreadgroup:MTLSizeMake(tx, ty, 1)];
-    [ce endEncoding];
-    [cb commit];
-    [cb waitUntilCompleted];
+    dispatchInner(c, slot, params, paramslen, 0, 0, c->w, c->h, 1);
+  }
+}
+
+void nvgmtl_fill_at(void *p, int slot, const void *params,
+    int paramslen, int ox, int oy, int rw, int rh) {
+  @autoreleasepool {
+    NvgMtlCtx *c = (NvgMtlCtx *)p;
+    if (c == NULL || slot < 0 || slot >= NVGMTL_SLOTS) return;
+    if (c->pipes[slot] == nil) return;
+    if (ox < 0 || oy < 0 || rw <= 0 || rh <= 0) return;
+    if (ox + rw > c->w || oy + rh > c->h) return;
+    dispatchInner(c, slot, params, paramslen, ox, oy, rw, rh, 1);
   }
 }
 
@@ -168,26 +191,21 @@ void nvgmtl_fill_async(void *p, int slot, const void *params,
     NvgMtlCtx *c = (NvgMtlCtx *)p;
     if (c == NULL || slot < 0 || slot >= NVGMTL_SLOTS) return;
     if (c->pipes[slot] == nil) return;
-    syncInflight(c);
-    uint32_t dims[2] = {(uint32_t)c->w, (uint32_t)c->h};
-    id<MTLCommandBuffer> cb = [c->queue commandBuffer];
-    id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
-    [ce setComputePipelineState:c->pipes[slot]];
-    [ce setBuffer:c->bufs[0] offset:0 atIndex:0];
-    if (params != NULL && paramslen > 0)
-      [ce setBytes:params length:(NSUInteger)paramslen atIndex:1];
-    [ce setBytes:dims length:sizeof(dims) atIndex:2];
-    [ce setBuffer:c->bufs[1] offset:0 atIndex:3];
-    [ce setBuffer:c->bufs[2] offset:0 atIndex:4];
-    [ce setTexture:c->pat atIndex:0];
-    NSUInteger tx = (NSUInteger)c->w < 16 ? (NSUInteger)c->w : 16;
-    NSUInteger ty = (NSUInteger)c->h < 16 ? (NSUInteger)c->h : 16;
-    [ce dispatchThreads:MTLSizeMake((NSUInteger)c->w, (NSUInteger)c->h, 1)
-        threadsPerThreadgroup:MTLSizeMake(tx, ty, 1)];
-    [ce endEncoding];
-    [cb commit];
-    c->inflight = [cb retain];
-    [cb release];
+    dispatchInner(c, slot, params, paramslen, 0, 0, c->w, c->h, 0);
+  }
+}
+
+// Async rect-scoped twin (`fill_at` dispatch, `fill_async` waiting).
+// Empty or out-of-range rects are a no-op.
+void nvgmtl_fill_async_at(void *p, int slot, const void *params,
+    int paramslen, int ox, int oy, int rw, int rh) {
+  @autoreleasepool {
+    NvgMtlCtx *c = (NvgMtlCtx *)p;
+    if (c == NULL || slot < 0 || slot >= NVGMTL_SLOTS) return;
+    if (c->pipes[slot] == nil) return;
+    if (ox < 0 || oy < 0 || rw <= 0 || rh <= 0) return;
+    if (ox + rw > c->w || oy + rh > c->h) return;
+    dispatchInner(c, slot, params, paramslen, ox, oy, rw, rh, 0);
   }
 }
 

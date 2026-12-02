@@ -31,7 +31,7 @@ when defined(macosx) and defined(nvgMetal):
     ctx.upload(px)
     ctx.uploadAux(cov)
     # Warm up.
-    ctx.shadeOver(0, coSourceOver, 1.0, w, map)
+    ctx.shadeOver(0, coSourceOver, 1.0, w, map, 0, 0, W, H)
     template bench(name: string, body: untyped) =
       let t0 = getMonoTime()
       for i in 0 ..< N:
@@ -45,15 +45,15 @@ when defined(macosx) and defined(nvgMetal):
     bench("uploadAuxRect 64x64"):
       ctx.uploadAuxRect(cov, 100, 100, 64, 64)
     bench("shade bbox-coverage"):
-      ctx.shadeOver(0, coSourceOver, 1.0, w, map)
+      ctx.shadeOver(0, coSourceOver, 1.0, w, map, 100, 100, 64, 64)
     ctx.zeroAux()
     bench("shade zero-coverage (launch floor)"):
-      ctx.shadeOver(0, coSourceOver, 1.0, w, map)
+      ctx.shadeOver(0, coSourceOver, 1.0, w, map, 0, 0, W, H)
     for i in 0 ..< cov.len:
       cov[i] = 1.0
     ctx.uploadAux(cov)
     bench("shade full-coverage (exec ceiling)"):
-      ctx.shadeOver(0, coSourceOver, 1.0, w, map)
+      ctx.shadeOver(0, coSourceOver, 1.0, w, map, 0, 0, W, H)
     bench("readbackRect 64x64"):
       ctx.readbackRect(px, 100, 100, 64, 64)
     ctx.close()
