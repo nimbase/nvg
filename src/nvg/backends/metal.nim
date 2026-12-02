@@ -134,7 +134,8 @@ type ShadeJob* = object
 
 type MultiParams* = object
   ## Must match MSL `MultiP` layout: kind, alpha, g0..g2, nstops,
-  ## pos, _mpad, col (208 bytes).
+  ## pos, op, _mpad, col (208 bytes). `op` ordinals mirror `CompOp`
+  ## like `shadeOver`; `pos`/`col` carry the normalized stops.
   kind*: cuint
   alpha*: cfloat
   g0*: array[2, cfloat]
@@ -142,7 +143,8 @@ type MultiParams* = object
   g2*: array[2, cfloat]
   nstops*: cuint
   pos*: array[8, cfloat]
-  mpad*: array[3, cfloat]
+  op*: cuint
+  pad*: array[2, cfloat]
   col*: array[8, array[4, cfloat]]
 
 const patternMsl = staticRead("metal_shaders/pattern.metal")
@@ -446,17 +448,19 @@ proc shadeOver*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
       alpha: cfloat(alpha), pad: cfloat(0), w: w)
     nvgmtl_fill(ctx.p, cint(MSlotShade), addr u, cint(sizeof(u)))
 
-proc shadeMulti*(ctx: MetalCtx, kind: int, alpha: float64,
+proc shadeMulti*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
     g0, g1, g2: array[2, float64], stops: openArray[GradientStop]) =
   ## Multi-stop shade for linear (1), radial (2) and box (3) paints
-  ## (see `shadeMultiMsl`). Geometry like `shadeOver`; `stops` are the
-  ## normalized constructor lists, capped at `MaxShadeStops`.
+  ## (see `shadeMultiMsl`) under any `CompOp`. Geometry like
+  ## `shadeOver`; `stops` are the normalized constructor lists, capped
+  ## at `MaxShadeStops`. 2 LSB allowance like the source-over tests
+  ## (float32 stop sampling + blend).
   when defined(macosx):
     var u = MultiParams(kind: cuint(kind), alpha: cfloat(alpha),
       g0: [cfloat(g0[0]), cfloat(g0[1])],
       g1: [cfloat(g1[0]), cfloat(g1[1])],
       g2: [cfloat(g2[0]), cfloat(g2[1])],
-      nstops: cuint(stops.len))
+      nstops: cuint(stops.len), op: cuint(ord(op)))
     for i in 0 ..< stops.len:
       u.pos[i] = cfloat(stops[i].pos)
       u.col[i] = [cfloat(stops[i].color.r), cfloat(stops[i].color.g),

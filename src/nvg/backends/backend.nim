@@ -68,9 +68,8 @@ when defined(nvgMetal):
       paint: Paint, alpha: float64, clip: Clip, aa: bool,
       rule: FillRule, op: CompOp) =
     ## Scalar `fillPolys` early-outs and coverage loop, GPU shade for
-    ## identity-map basic paints under any op; multi-stop shades on GPU
-    ## for source-over only, and mapped, degenerate, or over-long
-    ## paints fall back to scalar.
+    ## identity-map basic and multi-stop paints under any op; mapped,
+    ## degenerate, or over-long paints fall back to scalar.
     if polys.len == 0: return
     let a = clamp01(alpha)
     if a <= 0.0: return
@@ -188,7 +187,7 @@ when defined(nvgMetal):
           w[12] = cfloat(pt.img.w)
           w[13] = cfloat(pt.img.h)
           w[14] = cfloat(flags)
-    if kind < 0 and (multiKind < 0 or op != coSourceOver):
+    if kind < 0 and multiKind < 0:
       fillPolys(surf, polys, paint, alpha, clip, aa, op, rule)
       return
     let edges = buildEdges(polys)
@@ -231,7 +230,7 @@ when defined(nvgMetal):
     if kind >= 0:
       b.ctx.shadeOver(kind, op, a, w)
     else:
-      b.ctx.shadeMulti(multiKind, a, mg0, mg1, mg2, mstops)
+      b.ctx.shadeMulti(multiKind, op, a, mg0, mg1, mg2, mstops)
     b.ctx.readbackRect(surf.pixels, x0, y0, rowW, rowH)
 
 when defined(nvgJit):

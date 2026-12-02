@@ -344,6 +344,64 @@ test "metal backend shades hard stops on gpu":
   else:
     skip()
 
+test "metal backend shades multi-stop under blend ops on gpu":
+  # Measured 2026-12-02, Apple GPU: max 1 (overlay, hardLight), 0
+  # everywhere else. Tiers match the 2-stop blend test (1/2 LSB).
+  when defined(macosx) and defined(nvgMetal):
+    const W = 16
+    const H = 16
+    let p = linearGradientStops(0, 0, 16, 0, [
+      GradientStop(pos: 0.0, color: rgbf(0, 0, 0)),
+      GradientStop(pos: 0.5, color: rgbf(1, 0, 0)),
+      GradientStop(pos: 1.0, color: rgbf(1, 1, 1)),
+    ])
+    let bar1 = [coSourceIn, coDestinationOver, coLighter, coXor,
+      coMultiply, coScreen, coOverlay, coDarken, coColorDodge,
+      coDifference, coExclusion]
+    let bar2 = [coHue, coSaturation, coColor, coLuminosity]
+    let mb = newMetalBackend(W, H)
+    defer: mb.close()
+    for op in bar1:
+      var cpu = newCanvas(W, H)
+      cpu.clear(rgbf(0.2, 0.5, 0.6))
+      cpu.setFillPaint(p)
+      cpu.setCompositeOp(op)
+      cpu.rect(2.5, 2.5, 11, 11)
+      cpu.fill()
+      var gpu = newCanvas(W, H, mb)
+      gpu.clear(rgbf(0.2, 0.5, 0.6))
+      gpu.setFillPaint(p)
+      gpu.setCompositeOp(op)
+      gpu.rect(2.5, 2.5, 11, 11)
+      gpu.fill()
+      var maxDiff = 0
+      for i in 0 ..< cpu.surf.pixels.len:
+        let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
+        if d > maxDiff:
+          maxDiff = d
+      check maxDiff <= 1
+    for op in bar2:
+      var cpu = newCanvas(W, H)
+      cpu.clear(rgbf(0.2, 0.5, 0.6))
+      cpu.setFillPaint(p)
+      cpu.setCompositeOp(op)
+      cpu.rect(2.5, 2.5, 11, 11)
+      cpu.fill()
+      var gpu = newCanvas(W, H, mb)
+      gpu.clear(rgbf(0.2, 0.5, 0.6))
+      gpu.setFillPaint(p)
+      gpu.setCompositeOp(op)
+      gpu.rect(2.5, 2.5, 11, 11)
+      gpu.fill()
+      var maxDiff = 0
+      for i in 0 ..< cpu.surf.pixels.len:
+        let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
+        if d > maxDiff:
+          maxDiff = d
+      check maxDiff <= 2
+  else:
+    skip()
+
 test "metal backend falls back past 8 stops":
   when defined(macosx) and defined(nvgMetal):
     const W = 16
