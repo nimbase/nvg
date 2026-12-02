@@ -124,18 +124,22 @@ type BlendParams* = object
   cov*: cfloat
 
 type ShadeJob* = object
-  ## Must match MSL `ShadeU` layout: kind, op, alpha, pad, w0..w3
-  ## (80 bytes). Payload packing per kind is documented on `shadeOver`.
+  ## Must match MSL `ShadeU` layout: kind, op, alpha, pad, w0..w3,
+  ## mapA/B/T (104 bytes). `mapA/B/T` pack the paint device-to-user
+  ## map: q.x = dot(mapA,pc)+mapT.x, q.y = dot(mapB,pc)+mapT.y.
   kind*: cuint
   op*: cuint
   alpha*: cfloat
   pad*: cfloat
   w*: array[16, cfloat]
+  mapA*: array[2, cfloat]
+  mapB*: array[2, cfloat]
+  mapT*: array[2, cfloat]
 
 type MultiParams* = object
   ## Must match MSL `MultiP` layout: kind, alpha, g0..g2, nstops,
-  ## pos, op, _mpad, col (208 bytes). `op` ordinals mirror `CompOp`
-  ## like `shadeOver`; `pos`/`col` carry the normalized stops.
+  ## pos, op, _mpad, col, mapA/B/T (232 bytes). `op` ordinals mirror
+  ## `CompOp` like `shadeOver`; `pos`/`col` carry the normalized stops.
   kind*: cuint
   alpha*: cfloat
   g0*: array[2, cfloat]
@@ -146,6 +150,9 @@ type MultiParams* = object
   op*: cuint
   pad*: array[2, cfloat]
   col*: array[8, array[4, cfloat]]
+  mapA*: array[2, cfloat]
+  mapB*: array[2, cfloat]
+  mapT*: array[2, cfloat]
 
 const patternMsl = staticRead("metal_shaders/pattern.metal")
 
@@ -243,8 +250,8 @@ static:
   doAssert sizeof(RadialParams) == 48
   doAssert sizeof(BoxParams) == 64
   doAssert sizeof(BlendParams) == 24
-  doAssert sizeof(ShadeJob) == 80
-  doAssert sizeof(MultiParams) == 208
+  doAssert sizeof(ShadeJob) == 104
+  doAssert sizeof(MultiParams) == 232
   doAssert sizeof(PatternParams) == 52
   doAssert sizeof(BlurParams) == 4
   doAssert sizeof(MosParams) == 4
@@ -434,7 +441,7 @@ proc readbackRect*(ctx: MetalCtx, dst: var openArray[uint8], x, y, rw,
       cint(y), cint(rw), cint(rh))
 
 proc shadeOver*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
-    w: array[16, cfloat]) =
+    w: array[16, cfloat], map: Xform) =
   ## Coverage-driven composite for any paint kind under any `CompOp`
   ## (see `shadeMsl`). Payload `w` packs the paint params: solid:
   ## w0 = color; linear: w0.xy = s, w0.zw = e, w1 = c0, w2 = c1;
@@ -442,25 +449,36 @@ proc shadeOver*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
   ## w0.xy = c, w0.zw = (ex, ey), w1.xy = (radius, feather), w2 = c0,
   ## w3 = c1; pattern: w0.xy = o, w0.zw = (ex, ey), w1 = tint,
   ## w2.x = angle, w3 = (imgW, imgH, flags) with flags bit 3
-  ## selecting bilinear. Op ordinal passes through like `compBlend`.
+  ## selecting bilinear. `map` is the paint device-to-user map sampled
+  ## in user space like scalar `sample` (identity costs nothing:
+  ## q = pc exactly in float32). Op ordinal passes through like
+  ## `compBlend`.
   when defined(macosx):
     var u = ShadeJob(kind: cuint(kind), op: cuint(ord(op)),
-      alpha: cfloat(alpha), pad: cfloat(0), w: w)
+      alpha: cfloat(alpha), pad: cfloat(0), w: w,
+      mapA: [cfloat(map[0]), cfloat(map[2])],
+      mapB: [cfloat(map[1]), cfloat(map[3])],
+      mapT: [cfloat(map[4]), cfloat(map[5])])
     nvgmtl_fill(ctx.p, cint(MSlotShade), addr u, cint(sizeof(u)))
 
 proc shadeMulti*(ctx: MetalCtx, kind: int, op: CompOp, alpha: float64,
-    g0, g1, g2: array[2, float64], stops: openArray[GradientStop]) =
+    g0, g1, g2: array[2, float64], stops: openArray[GradientStop],
+    map: Xform) =
   ## Multi-stop shade for linear (1), radial (2) and box (3) paints
-  ## (see `shadeMultiMsl`) under any `CompOp`. Geometry like
-  ## `shadeOver`; `stops` are the normalized constructor lists, capped
-  ## at `MaxShadeStops`. 2 LSB allowance like the source-over tests
-  ## (float32 stop sampling + blend).
+  ## (see `shadeMultiMsl`) under any `CompOp`, sampling through `map`
+  ## like `shadeOver`. Geometry like `shadeOver`; `stops` are the
+  ## normalized constructor lists, capped at `MaxShadeStops`.
+  ## 2 LSB allowance like the source-over tests (float32 stop sampling
+  ## + blend).
   when defined(macosx):
     var u = MultiParams(kind: cuint(kind), alpha: cfloat(alpha),
       g0: [cfloat(g0[0]), cfloat(g0[1])],
       g1: [cfloat(g1[0]), cfloat(g1[1])],
       g2: [cfloat(g2[0]), cfloat(g2[1])],
-      nstops: cuint(stops.len), op: cuint(ord(op)))
+      nstops: cuint(stops.len), op: cuint(ord(op)),
+      mapA: [cfloat(map[0]), cfloat(map[2])],
+      mapB: [cfloat(map[1]), cfloat(map[3])],
+      mapT: [cfloat(map[4]), cfloat(map[5])])
     for i in 0 ..< stops.len:
       u.pos[i] = cfloat(stops[i].pos)
       u.col[i] = [cfloat(stops[i].color.r), cfloat(stops[i].color.g),

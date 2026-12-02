@@ -402,6 +402,67 @@ test "metal backend shades multi-stop under blend ops on gpu":
   else:
     skip()
 
+test "metal backend shades mapped gradients on gpu":
+  # Transformed canvas bakes a non-identity device-to-user map into
+  # the paint; the shade kernels sample through it in float32 (one
+  # extra dot product vs identity), so the bound is 2 LSB.
+  when defined(macosx) and defined(nvgMetal):
+    const W = 24
+    const H = 24
+    proc applyXfm(c: Canvas, which: int) =
+      case which
+      of 0: c.translate(5.0, 7.0)
+      of 1: c.scale(1.5, 1.5)
+      of 2: c.rotate(0.3)
+      else:
+        c.translate(-4.0, 3.0)
+        c.rotate(-0.2)
+        c.scale(1.25, 0.8)
+    let mb = newMetalBackend(W, H)
+    defer: mb.close()
+    for which in 0 .. 3:
+      for pk in 0 .. 3:
+        var cpu = newCanvas(W, H)
+        cpu.applyXfm(which)
+        var gpu = newCanvas(W, H, mb)
+        gpu.applyXfm(which)
+        case pk
+        of 0:
+          cpu.setFillPaint(cpu.linearGradient(0, 0, 24, 0,
+            rgbf(0, 0, 0), rgbf(1, 1, 1)))
+          gpu.setFillPaint(gpu.linearGradient(0, 0, 24, 0,
+            rgbf(0, 0, 0), rgbf(1, 1, 1)))
+        of 1:
+          cpu.setFillPaint(cpu.radialGradient(12, 12, 2, 12,
+            rgbf(1, 0, 0), rgbf(0, 0, 1)))
+          gpu.setFillPaint(gpu.radialGradient(12, 12, 2, 12,
+            rgbf(1, 0, 0), rgbf(0, 0, 1)))
+        of 2:
+          cpu.setFillPaint(cpu.boxGradient(2, 2, 20, 20, 3, 2,
+            rgbf(0, 0, 0), rgbf(1, 1, 0)))
+          gpu.setFillPaint(gpu.boxGradient(2, 2, 20, 20, 3, 2,
+            rgbf(0, 0, 0), rgbf(1, 1, 0)))
+        else:
+          let stops = [
+            GradientStop(pos: 0.0, color: rgbf(0, 0, 0)),
+            GradientStop(pos: 0.5, color: rgbf(1, 0, 0)),
+            GradientStop(pos: 1.0, color: rgbf(1, 1, 1)),
+          ]
+          cpu.setFillPaint(cpu.linearGradientStops(0, 0, 24, 0, stops))
+          gpu.setFillPaint(gpu.linearGradientStops(0, 0, 24, 0, stops))
+        cpu.rect(1, 1, 22, 22)
+        cpu.fill()
+        gpu.rect(1, 1, 22, 22)
+        gpu.fill()
+        var maxDiff = 0
+        for i in 0 ..< cpu.surf.pixels.len:
+          let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
+          if d > maxDiff:
+            maxDiff = d
+        check maxDiff <= 2
+  else:
+    skip()
+
 test "metal backend falls back past 8 stops":
   when defined(macosx) and defined(nvgMetal):
     const W = 16
@@ -505,6 +566,54 @@ test "metal backend shades pattern paints on gpu":
         if d > maxDiff:
           maxDiff = d
       check maxDiff <= 1
+  else:
+    skip()
+
+test "metal backend shades mapped patterns on gpu":
+  # Same map-sampling argument as mapped gradients: one extra float32
+  # dot product, bound 2 LSB.
+  when defined(macosx) and defined(nvgMetal):
+    const W = 12
+    const H = 12
+    var px = newSeq[uint8](4 * 4 * 4)
+    for y in 0 ..< 4:
+      for x in 0 ..< 4:
+        let i = (y * 4 + x) * 4
+        px[i] = uint8(x * 85)
+        px[i + 1] = uint8(y * 85)
+        px[i + 2] = 170u8
+        px[i + 3] = 255u8
+    let flagSets = [{ifNearest}, {ifRepeatX, ifRepeatY}, {}]
+    let mb = newMetalBackend(W, H)
+    defer: mb.close()
+    for flags in flagSets:
+      for which in 0 .. 1:
+        let img = newImage(4, 4, flags, px)
+        var cpu = newCanvas(W, H)
+        var gpu = newCanvas(W, H, mb)
+        var m: Xform
+        if which == 0:
+          cpu.translate(3.0, 2.0)
+          gpu.translate(3.0, 2.0)
+          m = translate(-3.0, -2.0)
+        else:
+          cpu.rotate(0.4)
+          gpu.rotate(0.4)
+          m = rotate(-0.4)
+        cpu.setFillPaint(imagePattern(img, 0, 0, 4, 4, 0.0,
+          rgbf(1, 1, 1)).withMap(m))
+        gpu.setFillPaint(imagePattern(img, 0, 0, 4, 4, 0.0,
+          rgbf(1, 1, 1)).withMap(m))
+        cpu.rect(0.5, 0.5, 11, 11)
+        cpu.fill()
+        gpu.rect(0.5, 0.5, 11, 11)
+        gpu.fill()
+        var maxDiff = 0
+        for i in 0 ..< cpu.surf.pixels.len:
+          let d = abs(int(gpu.surf.pixels[i]) - int(cpu.surf.pixels[i]))
+          if d > maxDiff:
+            maxDiff = d
+        check maxDiff <= 2
   else:
     skip()
 

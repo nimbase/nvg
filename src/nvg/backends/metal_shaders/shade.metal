@@ -1,39 +1,44 @@
 #include <metal_stdlib>
 using namespace metal;
 // Generalized coverage-driven composite: evaluates any paint kind at
-// pixel centers (identity map) and composites under any CompOp with
-// per-pixel coverage from buffer(3), mirroring scalar fillPolys. kind:
+// pixel centers and composites under any CompOp with per-pixel
+// coverage from buffer(3), mirroring scalar fillPolys. kind:
 // 0 solid, 1 linear, 2 radial, 3 box, 4 pattern (flags bit 3 selects
 // bilinear). Payload `w` packs each paint's params as documented on
-// `shadeOver`. Blend helpers mirror `blendMsl` (kept in sync by the
-// M4/M11 tests).
+// `shadeOver`; `mapA/mapB/mapT` pack the paint's device-to-user map
+// (`q.x = dot(mapA,pc)+mapT.x`, `q.y = dot(mapB,pc)+mapT.y`) so
+// transformed paints sample in user space like scalar `sample`.
+// Blend helpers mirror `blendMsl` (kept in sync by the M4/M11 tests).
 struct ShadeU {
   uint kind;
   uint op;
   float alpha;
   float _p;
   float4 w0; float4 w1; float4 w2; float4 w3;
+  float2 mapA; float2 mapB; float2 mapT;
 };
 float4 sheval(uint2 gid, ShadeU u,
               texture2d<float, access::read> img) {
   float2 pc = float2(gid) + 0.5;
+  float2 pu = float2(dot(u.mapA, pc) + u.mapT.x,
+                     dot(u.mapB, pc) + u.mapT.y);
   switch (u.kind) {
     case 0: return u.w0;
     case 1: {
       float2 d = u.w0.zw - u.w0.xy;
       float len2 = dot(d, d);
       float t = 0.0;
-      if (len2 > 1e-12) t = dot(pc - u.w0.xy, d) / len2;
+      if (len2 > 1e-12) t = dot(pu - u.w0.xy, d) / len2;
       return mix(u.w1, u.w2, clamp(t, 0.0, 1.0));
     }
     case 2: {
-      float dist = length(pc - u.w0.xy);
+      float dist = length(pu - u.w0.xy);
       float f = max(1.0, u.w0.w - u.w0.z);
       float t = (dist - u.w0.z) / f;
       return mix(u.w1, u.w2, clamp(t, 0.0, 1.0));
     }
     case 3: {
-      float2 p = pc - u.w0.xy;
+      float2 p = pu - u.w0.xy;
       float2 q = abs(p) - (u.w0.zw - u.w1.x);
       float sd = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - u.w1.x;
       float f = max(1.0, u.w1.y);
@@ -41,7 +46,7 @@ float4 sheval(uint2 gid, ShadeU u,
       return mix(u.w2, u.w3, clamp(t, 0.0, 1.0));
     }
     default: {
-      float2 q = pc - u.w0.xy;
+      float2 q = pu - u.w0.xy;
       float ca = cos(u.w2.x);
       float sa = sin(u.w2.x);
       float uu = (ca * q.x + sa * q.y) / u.w0.z;

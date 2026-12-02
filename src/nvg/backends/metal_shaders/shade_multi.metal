@@ -16,6 +16,7 @@ struct MultiP {
   uint op;
   float _mpad[2];
   float4 col[8];
+  float2 mapA; float2 mapB; float2 mapT;
 };
 float4 msample_stops(float t, constant MultiP &u) {
   int n = int(u.nstops);
@@ -114,22 +115,24 @@ kernel void shade_multi(device uchar4 *io [[buffer(0)]],
   float c = cov[i];
   if (c <= 0.0) return;
   float2 pc = float2(gid) + 0.5;
+  float2 pu = float2(dot(u.mapA, pc) + u.mapT.x,
+                     dot(u.mapB, pc) + u.mapT.y);
   float t = 0.0;
   switch (u.kind) {
     case 1: {
       float2 d = u.g1 - u.g0;
       float len2 = dot(d, d);
-      if (len2 > 1e-12) t = dot(pc - u.g0, d) / len2;
+      if (len2 > 1e-12) t = dot(pu - u.g0, d) / len2;
       break;
     }
     case 2: {
-      float dist = length(pc - u.g0);
+      float dist = length(pu - u.g0);
       float f = max(1.0, u.g1.y - u.g1.x);
       t = (dist - u.g1.x) / f;
       break;
     }
     default: {
-      float2 p = pc - u.g0;
+      float2 p = pu - u.g0;
       float2 q = abs(p) - (u.g1 - u.g2.x);
       float sd = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - u.g2.x;
       float f = max(1.0, u.g2.y);
