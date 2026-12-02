@@ -69,6 +69,8 @@ const
   MSlotMaskLuma* = 22
   MSlotMaskInvert* = 23
   MSlotMaskCombine* = 24
+  MSlotBlitMasked* = 25
+  MSlotCompositeOver* = 26
 
 const solidMsl = staticRead("metal_shaders/solid.metal")
 
@@ -226,6 +228,14 @@ type MaskCombParams* = object
   ## into the difference arm, so the Nim wrapper rejects them first.
   op*: cuint
 
+type BlitParams* = object
+  ## Must match MSL `BlitP` layout: dx, dy, op, pad (16 bytes).
+  ## `op` ordinals mirror `CompOp` (`coSourceOver` = 0 ..), same
+  ## passthrough as `compBlend`, so new appended ops work unchanged.
+  dx*, dy*: cint
+  op*: cuint
+  pad*: cuint
+
 static:
   doAssert sizeof(LinearParams) == 48
   doAssert sizeof(RadialParams) == 48
@@ -244,6 +254,7 @@ static:
   doAssert sizeof(WarpParams) == 16
   doAssert sizeof(MotionParams) == 16
   doAssert sizeof(MaskCombParams) == 4
+  doAssert sizeof(BlitParams) == 16
 
 when defined(macosx):
   proc nvgmtl_device_count(): cint {.importc.}
@@ -320,6 +331,8 @@ proc newMetalCtx*(w, h: int): MetalCtx =
       result.buildSlot(MSlotMaskLuma, masksMsl, "mask_from_luma")
       result.buildSlot(MSlotMaskInvert, masksMsl, "mask_invert")
       result.buildSlot(MSlotMaskCombine, masksMsl, "mask_combine")
+      result.buildSlot(MSlotBlitMasked, masksMsl, "blit_masked")
+      result.buildSlot(MSlotCompositeOver, masksMsl, "composite_over")
     except IOError:
       nvgmtl_destroy(p)
       result.p = nil
@@ -670,6 +683,38 @@ proc maskCombine*(ctx: MetalCtx, op: int) =
       raise newException(ValueError, "mask op needs 0..3")
     var u = MaskCombParams(op: cuint(op))
     nvgmtl_fill(ctx.p, cint(MSlotMaskCombine), addr u, cint(sizeof(u)))
+
+proc uploadSpareBytes*(ctx: MetalCtx, pixels: openArray[uint8]) =
+  ## Copy straight RGBA8 bytes into the spare buffer (buffer 4 in
+  ## kernels). Mask staging for `blitMasked`.
+  when defined(macosx):
+    if pixels.len != ctx.w * ctx.h * 4:
+      raise newException(ValueError, "spare upload size mismatch")
+    nvgmtl_upload(ctx.p, 2, unsafeAddr pixels[0])
+
+proc blitMasked*(ctx: MetalCtx, dx, dy: int, op: CompOp) =
+  ## Masked composite mirroring scalar `blitMasked`: dst in the pixel
+  ## buffer in place, src staged in aux (`uploadAuxBytes`), mask in
+  ## spare (`uploadSpareBytes`). Same-size inputs required (scalar
+  ## fallback otherwise); `dx`/`dy` shift the source sampling with
+  ## OOB reads transparent and OOB dst writes skipped. Zero effective
+  ## alpha skips like the scalar guards. Tiers match `compBlend`:
+  ## 1 LSB separable/Porter-Duff, 2 LSB non-separable.
+  when defined(macosx):
+    var u = BlitParams(dx: cint(dx), dy: cint(dy), op: cuint(ord(op)),
+      pad: 0)
+    nvgmtl_fill(ctx.p, cint(MSlotBlitMasked), addr u, cint(sizeof(u)))
+
+proc compositeOver*(ctx: MetalCtx, dx, dy: int, op: CompOp) =
+  ## Offset composite mirroring scalar `compositeOver`: dst in the
+  ## pixel buffer in place, layer staged in aux (`uploadAuxBytes`).
+  ## Same-size inputs required; OOB and zero-alpha rules like
+  ## `blitMasked`. Same 1/2 LSB tiers.
+  when defined(macosx):
+    var u = BlitParams(dx: cint(dx), dy: cint(dy), op: cuint(ord(op)),
+      pad: 0)
+    nvgmtl_fill(ctx.p, cint(MSlotCompositeOver), addr u,
+      cint(sizeof(u)))
 
 proc compBlend*(ctx: MetalCtx, op: CompOp, r, g, b, a,
     cov: float64) =

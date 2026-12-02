@@ -1500,3 +1500,130 @@ test "compute maskCombine matches cpu within 1 lsb":
       check maxDiff <= 1
   else:
     skip()
+
+test "compute blitMasked matches cpu":
+  when defined(macosx):
+    if not mtlAvailable():
+      skip()
+    const W = 10
+    const H = 8
+    var dst0 = newSurface(W, H)
+    var src0 = newSurface(W, H)
+    var msk0 = newSurface(W, H)
+    for y in 0 ..< H:
+      for x in 0 ..< W:
+        dst0.setPixel(x, y, rgbaf(float64((x * 31 + y * 17) mod 256) / 255.0,
+          float64((x * 11 + y * 71) mod 256) / 255.0,
+          float64((x * 47 + y * 23) mod 256) / 255.0,
+          float64((x * 13 + y * 41) mod 256) / 255.0))
+        src0.setPixel(x, y, rgbaf(float64((x * 37 + y * 91) mod 256) / 255.0,
+          float64((x * 53 + y * 29) mod 256) / 255.0,
+          float64((x * 7 + y * 59) mod 256) / 255.0,
+          float64((x * 61 + y * 19) mod 256) / 255.0))
+        msk0.setPixel(x, y, rgbaf(1.0, 1.0, 1.0,
+          float64((x * 73 + y * 11) mod 256) / 255.0))
+    let bar1 = [coSourceOver, coSourceIn, coSourceOut, coAtop,
+      coDestinationOver, coDestinationIn, coDestinationOut,
+      coDestinationAtop, coLighter, coCopy, coXor, coMultiply, coScreen,
+      coOverlay, coDarken, coLighten, coColorDodge, coColorBurn,
+      coHardLight, coSoftLight, coDifference, coExclusion]
+    let bar2 = [coHue, coSaturation, coColor, coLuminosity]
+    let offs = [(0, 0), (2, 1), (-3, -2)]
+    var ctx = newMetalCtx(W, H)
+    defer: ctx.close()
+    for (dx, dy) in offs:
+      for op in bar1:
+        var want = newSurface(W, H)
+        for i in 0 ..< dst0.pixels.len:
+          want.pixels[i] = dst0.pixels[i]
+        want.blitMasked(src0, msk0, dx, dy, op)
+        ctx.upload(dst0.pixels)
+        ctx.uploadAuxBytes(src0.pixels)
+        ctx.uploadSpareBytes(msk0.pixels)
+        ctx.blitMasked(dx, dy, op)
+        let got = ctx.readback()
+        var maxDiff = 0
+        for i in 0 ..< got.len:
+          let d = abs(int(got[i]) - int(want.pixels[i]))
+          if d > maxDiff:
+            maxDiff = d
+        check maxDiff <= 1
+      for op in bar2:
+        var want = newSurface(W, H)
+        for i in 0 ..< dst0.pixels.len:
+          want.pixels[i] = dst0.pixels[i]
+        want.blitMasked(src0, msk0, dx, dy, op)
+        ctx.upload(dst0.pixels)
+        ctx.uploadAuxBytes(src0.pixels)
+        ctx.uploadSpareBytes(msk0.pixels)
+        ctx.blitMasked(dx, dy, op)
+        let got = ctx.readback()
+        var maxDiff = 0
+        for i in 0 ..< got.len:
+          let d = abs(int(got[i]) - int(want.pixels[i]))
+          if d > maxDiff:
+            maxDiff = d
+        check maxDiff <= 2
+  else:
+    skip()
+
+test "compute compositeOver matches cpu":
+  when defined(macosx):
+    if not mtlAvailable():
+      skip()
+    const W = 10
+    const H = 8
+    var dst0 = newSurface(W, H)
+    var lyr0 = newSurface(W, H)
+    for y in 0 ..< H:
+      for x in 0 ..< W:
+        dst0.setPixel(x, y, rgbaf(float64((x * 31 + y * 17) mod 256) / 255.0,
+          float64((x * 11 + y * 71) mod 256) / 255.0,
+          float64((x * 47 + y * 23) mod 256) / 255.0,
+          float64((x * 13 + y * 41) mod 256) / 255.0))
+        lyr0.setPixel(x, y, rgbaf(float64((x * 37 + y * 91) mod 256) / 255.0,
+          float64((x * 53 + y * 29) mod 256) / 255.0,
+          float64((x * 7 + y * 59) mod 256) / 255.0,
+          float64((x * 61 + y * 19) mod 256) / 255.0))
+    let bar1 = [coSourceOver, coSourceIn, coSourceOut, coAtop,
+      coDestinationOver, coDestinationIn, coDestinationOut,
+      coDestinationAtop, coLighter, coCopy, coXor, coMultiply, coScreen,
+      coOverlay, coDarken, coLighten, coColorDodge, coColorBurn,
+      coHardLight, coSoftLight, coDifference, coExclusion]
+    let bar2 = [coHue, coSaturation, coColor, coLuminosity]
+    let offs = [(0, 0), (2, 1), (-3, -2)]
+    var ctx = newMetalCtx(W, H)
+    defer: ctx.close()
+    for (dx, dy) in offs:
+      for op in bar1:
+        var want = newSurface(W, H)
+        for i in 0 ..< dst0.pixels.len:
+          want.pixels[i] = dst0.pixels[i]
+        want.compositeOver(lyr0, dx, dy, op)
+        ctx.upload(dst0.pixels)
+        ctx.uploadAuxBytes(lyr0.pixels)
+        ctx.compositeOver(dx, dy, op)
+        let got = ctx.readback()
+        var maxDiff = 0
+        for i in 0 ..< got.len:
+          let d = abs(int(got[i]) - int(want.pixels[i]))
+          if d > maxDiff:
+            maxDiff = d
+        check maxDiff <= 1
+      for op in bar2:
+        var want = newSurface(W, H)
+        for i in 0 ..< dst0.pixels.len:
+          want.pixels[i] = dst0.pixels[i]
+        want.compositeOver(lyr0, dx, dy, op)
+        ctx.upload(dst0.pixels)
+        ctx.uploadAuxBytes(lyr0.pixels)
+        ctx.compositeOver(dx, dy, op)
+        let got = ctx.readback()
+        var maxDiff = 0
+        for i in 0 ..< got.len:
+          let d = abs(int(got[i]) - int(want.pixels[i]))
+          if d > maxDiff:
+            maxDiff = d
+        check maxDiff <= 2
+  else:
+    skip()
