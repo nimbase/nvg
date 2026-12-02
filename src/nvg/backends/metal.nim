@@ -65,6 +65,10 @@ const
   MSlotTurb* = 18
   MSlotWarp* = 19
   MSlotMotion* = 20
+  MSlotMaskAlpha* = 21
+  MSlotMaskLuma* = 22
+  MSlotMaskInvert* = 23
+  MSlotMaskCombine* = 24
 
 const solidMsl = staticRead("metal_shaders/solid.metal")
 
@@ -214,6 +218,14 @@ type MotionParams* = object
 
 const patternBilinearMsl = staticRead("metal_shaders/pattern_bilinear.metal")
 
+const masksMsl = staticRead("metal_shaders/masks.metal")
+
+type MaskCombParams* = object
+  ## Must match MSL `MaskCombP` layout: op (4 bytes). Ordinals mirror
+  ## `MaskOp` (`mAdd` = 0 .. `mDifference` = 3); other values fall
+  ## into the difference arm, so the Nim wrapper rejects them first.
+  op*: cuint
+
 static:
   doAssert sizeof(LinearParams) == 48
   doAssert sizeof(RadialParams) == 48
@@ -231,6 +243,7 @@ static:
   doAssert sizeof(TurbParams) == 16
   doAssert sizeof(WarpParams) == 16
   doAssert sizeof(MotionParams) == 16
+  doAssert sizeof(MaskCombParams) == 4
 
 when defined(macosx):
   proc nvgmtl_device_count(): cint {.importc.}
@@ -303,6 +316,10 @@ proc newMetalCtx*(w, h: int): MetalCtx =
       result.buildSlot(MSlotTurb, warpMsl, "field_turb")
       result.buildSlot(MSlotWarp, warpMsl, "warp_domain")
       result.buildSlot(MSlotMotion, warpMsl, "motion_blur")
+      result.buildSlot(MSlotMaskAlpha, masksMsl, "mask_from_alpha")
+      result.buildSlot(MSlotMaskLuma, masksMsl, "mask_from_luma")
+      result.buildSlot(MSlotMaskInvert, masksMsl, "mask_invert")
+      result.buildSlot(MSlotMaskCombine, masksMsl, "mask_combine")
     except IOError:
       nvgmtl_destroy(p)
       result.p = nil
@@ -614,6 +631,45 @@ proc motionBlur*(ctx: MetalCtx, directionDeg, length: float64,
       length: cfloat(length), taps: cint(taps), pad: 0)
     nvgmtl_fill(ctx.p, cint(MSlotMotion), addr u, cint(sizeof(u)))
     nvgmtl_copy(ctx.p, 0, 1)
+
+proc uploadAuxBytes*(ctx: MetalCtx, pixels: openArray[uint8]) =
+  ## Copy straight RGBA8 bytes into the aux buffer (same byte size as
+  ## the pixel buffer; the blur passes already ping-pong RGBA8 through
+  ## it). Second-mask staging for `maskCombine`.
+  when defined(macosx):
+    if pixels.len != ctx.w * ctx.h * 4:
+      raise newException(ValueError, "aux upload size mismatch")
+    nvgmtl_upload(ctx.p, 1, unsafeAddr pixels[0])
+
+proc maskFromAlpha*(ctx: MetalCtx) =
+  ## In-place white mask from the buffer alpha, mirroring scalar
+  ## `maskFromAlpha`. Integer copy, so byte-identical to the CPU.
+  when defined(macosx):
+    nvgmtl_fill(ctx.p, cint(MSlotMaskAlpha), nil, 0)
+
+proc maskFromLuminance*(ctx: MetalCtx) =
+  ## In-place Rec.601 luminance mask, mirroring scalar
+  ## `maskFromLuminance`. float32 math, so the pair agrees within
+  ## 1 LSB.
+  when defined(macosx):
+    nvgmtl_fill(ctx.p, cint(MSlotMaskLuma), nil, 0)
+
+proc maskInvert*(ctx: MetalCtx) =
+  ## In-place alpha complement, mirroring scalar `maskInvert`.
+  ## Integer math, so byte-identical to the CPU.
+  when defined(macosx):
+    nvgmtl_fill(ctx.p, cint(MSlotMaskInvert), nil, 0)
+
+proc maskCombine*(ctx: MetalCtx, op: int) =
+  ## In-place alpha combine with the aux-staged second mask (upload it
+  ## via `uploadAuxBytes` first), mirroring scalar `maskCombine`.
+  ## `op` ordinals mirror `MaskOp` (`mAdd` = 0 .. `mDifference` = 3).
+  ## float32 math, so the pair agrees within 1 LSB.
+  when defined(macosx):
+    if op < 0 or op > 3:
+      raise newException(ValueError, "mask op needs 0..3")
+    var u = MaskCombParams(op: cuint(op))
+    nvgmtl_fill(ctx.p, cint(MSlotMaskCombine), addr u, cint(sizeof(u)))
 
 proc compBlend*(ctx: MetalCtx, op: CompOp, r, g, b, a,
     cov: float64) =

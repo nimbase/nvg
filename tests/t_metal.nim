@@ -1391,3 +1391,112 @@ test "cpu dominant colors hand computed":
   let fp = flat.dominantColors(4)
   check fp.len == 1
   check fp[0].toRgba8() == (100u8, 150u8, 200u8, 255u8)
+
+test "compute maskFromAlpha is byte-identical to cpu":
+  when defined(macosx):
+    if not mtlAvailable():
+      skip()
+    const W = 9
+    const H = 7
+    var s = newSurface(W, H)
+    for y in 0 ..< H:
+      for x in 0 ..< W:
+        s.setPixel(x, y, rgbaf(float64((x * 37 + y * 91) mod 256) / 255.0,
+          float64((x * 53 + y * 29) mod 256) / 255.0,
+          float64((x * 11 + y * 71) mod 256) / 255.0,
+          float64((x * 17 + y * 13) mod 256) / 255.0))
+    let want = maskFromAlpha(s).pixels
+    var ctx = newMetalCtx(W, H)
+    defer: ctx.close()
+    ctx.upload(s.pixels)
+    ctx.maskFromAlpha()
+    check ctx.readback() == want
+  else:
+    skip()
+
+test "compute maskInvert is byte-identical to cpu":
+  when defined(macosx):
+    if not mtlAvailable():
+      skip()
+    const W = 9
+    const H = 7
+    var s = newSurface(W, H)
+    for y in 0 ..< H:
+      for x in 0 ..< W:
+        s.setPixel(x, y, rgbaf(float64((x * 41 + y * 17) mod 256) / 255.0,
+          float64((x * 23 + y * 67) mod 256) / 255.0,
+          float64((x * 7 + y * 31) mod 256) / 255.0,
+          float64((x * 59 + y * 43) mod 256) / 255.0))
+    let want = maskInvert(maskFromAlpha(s)).pixels
+    var ctx = newMetalCtx(W, H)
+    defer: ctx.close()
+    ctx.upload(s.pixels)
+    ctx.maskFromAlpha()
+    ctx.maskInvert()
+    check ctx.readback() == want
+  else:
+    skip()
+
+test "compute maskFromLuminance matches cpu within 1 lsb":
+  when defined(macosx):
+    if not mtlAvailable():
+      skip()
+    const W = 9
+    const H = 7
+    var s = newSurface(W, H)
+    for y in 0 ..< H:
+      for x in 0 ..< W:
+        s.setPixel(x, y, rgbaf(float64((x * 37 + y * 91) mod 256) / 255.0,
+          float64((x * 53 + y * 29) mod 256) / 255.0,
+          float64((x * 11 + y * 71) mod 256) / 255.0,
+          float64((x * 17 + y * 13) mod 256) / 255.0))
+    let want = maskFromLuminance(s).pixels
+    var ctx = newMetalCtx(W, H)
+    defer: ctx.close()
+    ctx.upload(s.pixels)
+    ctx.maskFromLuminance()
+    let got = ctx.readback()
+    var maxDiff = 0
+    for i in 0 ..< got.len:
+      let d = abs(int(got[i]) - int(want[i]))
+      if d > maxDiff:
+        maxDiff = d
+    check maxDiff <= 1
+  else:
+    skip()
+
+test "compute maskCombine matches cpu within 1 lsb":
+  when defined(macosx):
+    if not mtlAvailable():
+      skip()
+    const W = 9
+    const H = 7
+    var sa = newSurface(W, H)
+    var sb = newSurface(W, H)
+    for y in 0 ..< H:
+      for x in 0 ..< W:
+        sa.setPixel(x, y, rgbaf(float64((x * 37 + y * 91) mod 256) / 255.0,
+          float64((x * 53 + y * 29) mod 256) / 255.0,
+          float64((x * 11 + y * 71) mod 256) / 255.0,
+          float64((x * 17 + y * 13) mod 256) / 255.0))
+        sb.setPixel(x, y, rgbaf(float64((x * 61 + y * 47) mod 256) / 255.0,
+          float64((x * 19 + y * 83) mod 256) / 255.0,
+          float64((x * 29 + y * 5) mod 256) / 255.0,
+          float64((x * 73 + y * 11) mod 256) / 255.0))
+    let ops = [mAdd, mSubtract, mIntersect, mDifference]
+    var ctx = newMetalCtx(W, H)
+    defer: ctx.close()
+    for op in ops:
+      let want = maskCombine(sa, sb, op).pixels
+      ctx.upload(sa.pixels)
+      ctx.uploadAuxBytes(sb.pixels)
+      ctx.maskCombine(ord(op))
+      let got = ctx.readback()
+      var maxDiff = 0
+      for i in 0 ..< got.len:
+        let d = abs(int(got[i]) - int(want[i]))
+        if d > maxDiff:
+          maxDiff = d
+      check maxDiff <= 1
+  else:
+    skip()
