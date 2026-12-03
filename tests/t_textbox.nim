@@ -502,7 +502,10 @@ test "CJK spread keeps marks glued":
   let m = justifyLine(font, 20.0, "日" & "́", 0.0, 40.0, [])
   check m.glyphs.len == 2
   check m.advance == 12.0 # no slot into the mark: stays plain
-  check close(m.glyphs[1].x, 12.0)
+  # Fallback mark offset (-600 units over the 12px base) glues the
+  # mark at the base origin. Older harfnim left the offset at zero,
+  # floating the mark after the base at 12.0.
+  check close(m.glyphs[1].x, 0.0)
 
 test "span justify spreads CJK glyphs":
   let font = loadFontBytes(buildTestFont())
