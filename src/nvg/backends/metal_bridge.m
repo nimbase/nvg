@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 #include "metal_bridge.h"
 #include <string.h>
+#include <stdio.h>
 
 @interface NvgMtlCtx : NSObject {
 @public
@@ -92,6 +93,10 @@ static void syncInflight(NvgMtlCtx *c) {
 int nvgmtl_build(void *p, int slot, const char *src, int srclen,
     const char *name, int namelen) {
   @autoreleasepool {
+    // TEMPORARY CI diagnostic (hang triage): unbuffered progress so a
+    // stuck shader compile shows exactly which slot never finishes.
+    fprintf(stderr, "[nvgmtl] build slot %d name %.*s srclen %d\n", slot,
+      namelen, name, srclen);
     NvgMtlCtx *c = (NvgMtlCtx *)p;
     if (c == NULL || slot < 0 || slot >= NVGMTL_SLOTS) return -1;
     if (src == NULL || srclen <= 0 || name == NULL || namelen <= 0)
@@ -122,6 +127,7 @@ int nvgmtl_build(void *p, int slot, const char *src, int srclen,
     [c->pipes[slot] release];
     c->pipes[slot] = [ps retain];
     [ps release];
+    fprintf(stderr, "[nvgmtl] built slot %d ok\n", slot);
     return 0;
   }
 }
