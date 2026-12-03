@@ -65,13 +65,14 @@ proc pathBounds*(cmds: openArray[Command]): tuple[found: bool,
 
 proc captureOutlines*(lay: TextLayout, x, y: float64,
     ha = thaLeft, va = tvaBaseline, xf = identity(),
-    decor = tdNone): TextOutlines =
+    decor = tdNone, skipImages = false): TextOutlines =
   ## Capture `lay` at anchor `(x, y)` under `xf` (user space, like
   ## paint). Box-positioned layouts pass `thaLeft`/`tvaBaseline` with
   ## the box shift already added to `y`, mirroring `paintBox`.
   ## Decor rules (box layouts) append first so the uncolored group
   ## owns them. Groups follow paint order: uncolored, then colors in
-  ## first-seen order.
+  ## first-seen order. `skipImages` drops image-box rects (warp
+  ## capture: image boxes have no warped paint path).
   result = TextOutlines(path: Path(), x: x, y: y)
   if decor != tdNone:
     result.path.appendDeco(xf, lay, x, y, decor)
@@ -89,7 +90,8 @@ proc captureOutlines*(lay: TextLayout, x, y: float64,
   template emitGroup(wantColor: bool, col: Color) =
     let first = result.path.commands.len
     result.path.appendLayoutSpan(xf, lay, x, y, ha, va, wantColor, col)
-    result.path.appendBoxes(xf, lay, x, y, ha, va, wantColor, col)
+    result.path.appendBoxes(xf, lay, x, y, ha, va, wantColor, col,
+      skipImages)
     let last = result.path.commands.len
     if last > first:
       result.groups.add(OutlineGroup(color: col, hasColor: wantColor,
@@ -98,7 +100,7 @@ proc captureOutlines*(lay: TextLayout, x, y: float64,
   result.path.appendLayoutSpan(xf, lay, x, y, ha, va, false,
     rgbf(0, 0, 0))
   result.path.appendBoxes(xf, lay, x, y, ha, va, false,
-    rgbf(0, 0, 0))
+    rgbf(0, 0, 0), skipImages)
   if result.path.commands.len > 0:
     result.groups.add(OutlineGroup(hasColor: false,
       first: 0, last: result.path.commands.len))

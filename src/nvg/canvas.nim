@@ -20,6 +20,8 @@ import ./dash
 import ./backends/backend
 import ./text
 import ./textpath
+import ./textcurve
+import ./textwarp
 import ./loadimage
 
 export types
@@ -28,6 +30,8 @@ export paint
 export surface except blendPixel
 export text
 export textpath
+export textcurve
+export textwarp
 export loadimage
 
 type
@@ -2275,6 +2279,479 @@ proc measureSpanBox*(c: Canvas, font: TextFont, size: float64, x, y: float64,
   let bl = layoutBoxSpans(font, size, s, spans, letterSpacing,
     lineHeightMul, lineHeightPx, o, features, fallbacks)
   measureLayout(bl.lay, thaLeft)
+
+# --- Text on a path: rigid per-glyph placement along a guide ---
+
+proc guidePolys(c: Canvas, guide: Path): seq[SubPoly] =
+  guide.flatten(c.tessTol, DefaultDistTol)
+
+proc paintOnPathGroup(c: Canvas, lay: TextLayout,
+    polys: seq[SubPoly], anchor: TextPathAnchor, align: TextPathAlign,
+    strokeMode: bool, wantColor: bool, color: Color,
+    scaleToFit = false) =
+  var p = Path()
+  p.appendSpanOnPath(c.states[^1].xform, lay, polys, anchor, align,
+    wantColor, color, scaleToFit)
+  p.appendBoxesOnPath(c.states[^1].xform, lay, polys, anchor, align,
+    wantColor, color, scaleToFit)
+  let polys2 = p.flatten(c.tessTol, DefaultDistTol)
+  if polys2.len == 0:
+    return
+  let st = c.states[^1]
+  let paint = if wantColor: solidPaint(color) else:
+    (if strokeMode: st.stroke else: st.fill)
+  if strokeMode:
+    let w = clamp(st.strokeWidth * averageScale(st.xform), 0.0, 200.0)
+    if w <= 0.0:
+      return
+    let dashed = applyDash(polys2, st.dash, st.dashOffset)
+    if dashed.len == 0:
+      return
+    c.backend.stroke(c.surf, dashed, paint, w, st.lineCap,
+      st.lineJoin, st.miterLimit, st.alpha, st.clip, c.shapeAA,
+      st.compOp)
+  else:
+    c.backend.fill(c.surf, polys2, paint, st.alpha, st.clip,
+      c.shapeAA, st.compOp, frNonZero)
+
+proc paintLayoutOnPath(c: Canvas, lay: TextLayout,
+    polys: seq[SubPoly], anchor: TextPathAnchor, align: TextPathAlign,
+    strokeMode: bool, scaleToFit = false) =
+  var cols: seq[Color] = @[]
+  for line in lay.lines:
+    for g in line.glyphs:
+      if g.hasColor:
+        var seen = false
+        for col in cols:
+          if sameColor(col, g.color):
+            seen = true
+            break
+        if not seen:
+          cols.add(g.color)
+  if cols.len == 0:
+    c.paintOnPathGroup(lay, polys, anchor, align, strokeMode, false,
+      rgbf(0, 0, 0), scaleToFit)
+  else:
+    c.paintOnPathGroup(lay, polys, anchor, align, strokeMode, false,
+      rgbf(0, 0, 0), scaleToFit)
+    for col in cols:
+      c.paintOnPathGroup(lay, polys, anchor, align, strokeMode, true,
+        col, scaleToFit)
+
+proc fillTextOnPath*(c: Canvas, guide: Path, s: string,
+    anchor = tpaStart, align = tpaBaseline, scaleToFit = false,
+    features: openArray[Feature] = []): float64 =
+  ## Fill text along `guide` with the state font/size under the state
+  ## fill paint. The guide is flattened in user space (build it under
+  ## the drawing transform); it positions the text, so the state text
+  ## align is ignored. Single-line only: strings containing
+  ## `\n` draw nothing and return 0, as do empty guides. Image boxes,
+  ## span backgrounds and decor rules are skipped on paths. Returns
+  ## the line advance (`scaleToFit` scales pen distances to the guide
+  ## length; glyph bodies keep their size, so squeezing may overlap).
+  if '\n' in s:
+    return 0.0
+  let st = c.states[^1]
+  let lay = layoutText(c.lookupFont(st.fontFace), st.fontSize, s,
+    st.letterSpacing, st.lineHeightMul, features, st.lineHeightAbs,
+    c.fallbackFonts())
+  let polys = c.guidePolys(guide)
+  if polyLength(polys) <= 0.0:
+    return 0.0
+  c.paintLayoutOnPath(lay, polys, anchor, align, false,
+    scaleToFit)
+  widestAdvance(lay)
+
+proc fillTextOnPath*(c: Canvas, font: TextFont, size: float64,
+    guide: Path, s: string, anchor = tpaStart, align = tpaBaseline,
+    scaleToFit = false, letterSpacing = 0.0, lineHeightMul = 1.2,
+    lineHeightPx = 0.0, features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): float64 =
+  ## Stateless overload of `fillTextOnPath`.
+  if '\n' in s:
+    return 0.0
+  let lay = layoutText(font, size, s, letterSpacing, lineHeightMul,
+    features, lineHeightPx, fallbacks)
+  let polys = c.guidePolys(guide)
+  if polyLength(polys) <= 0.0:
+    return 0.0
+  c.paintLayoutOnPath(lay, polys, anchor, align, false,
+    scaleToFit)
+  widestAdvance(lay)
+
+proc strokeTextOnPath*(c: Canvas, guide: Path, s: string,
+    anchor = tpaStart, align = tpaBaseline, scaleToFit = false,
+    features: openArray[Feature] = []): float64 =
+  ## Stroke text outlines along `guide` with the current stroke style.
+  ## Same layout and return conventions as `fillTextOnPath`.
+  if '\n' in s:
+    return 0.0
+  let st = c.states[^1]
+  let lay = layoutText(c.lookupFont(st.fontFace), st.fontSize, s,
+    st.letterSpacing, st.lineHeightMul, features, st.lineHeightAbs,
+    c.fallbackFonts())
+  let polys = c.guidePolys(guide)
+  if polyLength(polys) <= 0.0:
+    return 0.0
+  c.paintLayoutOnPath(lay, polys, anchor, align, true,
+    scaleToFit)
+  widestAdvance(lay)
+
+proc strokeTextOnPath*(c: Canvas, font: TextFont, size: float64,
+    guide: Path, s: string, anchor = tpaStart, align = tpaBaseline,
+    scaleToFit = false, letterSpacing = 0.0, lineHeightMul = 1.2,
+    lineHeightPx = 0.0, features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): float64 =
+  ## Stateless overload of `strokeTextOnPath`.
+  if '\n' in s:
+    return 0.0
+  let lay = layoutText(font, size, s, letterSpacing, lineHeightMul,
+    features, lineHeightPx, fallbacks)
+  let polys = c.guidePolys(guide)
+  if polyLength(polys) <= 0.0:
+    return 0.0
+  c.paintLayoutOnPath(lay, polys, anchor, align, true,
+    scaleToFit)
+  widestAdvance(lay)
+
+proc fillSpansOnPath*(c: Canvas, guide: Path, s: string,
+    spans: openArray[TextSpan], anchor = tpaStart,
+    align = tpaBaseline, scaleToFit = false,
+    features: openArray[Feature] = []): float64 =
+  ## Fill span-styled text along `guide` with the state base style.
+  ## Same path rules as `fillTextOnPath` (single-line, no image boxes,
+  ## backgrounds or decor on paths; `\n` and empty guides draw nothing
+  ## and return 0). Returns the line advance.
+  if '\n' in s:
+    return 0.0
+  let st = c.states[^1]
+  let lay = layoutSpans(c.lookupFont(st.fontFace), st.fontSize, s,
+    spans, st.letterSpacing, st.lineHeightMul, features,
+    st.lineHeightAbs, c.fallbackFonts())
+  let polys = c.guidePolys(guide)
+  if polyLength(polys) <= 0.0:
+    return 0.0
+  c.paintLayoutOnPath(lay, polys, anchor, align, false,
+    scaleToFit)
+  widestAdvance(lay)
+
+proc fillSpansOnPath*(c: Canvas, font: TextFont, size: float64,
+    guide: Path, s: string, spans: openArray[TextSpan],
+    anchor = tpaStart, align = tpaBaseline, scaleToFit = false,
+    letterSpacing = 0.0, lineHeightMul = 1.2, lineHeightPx = 0.0,
+    features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): float64 =
+  ## Stateless overload of `fillSpansOnPath`.
+  if '\n' in s:
+    return 0.0
+  let lay = layoutSpans(font, size, s, spans, letterSpacing,
+    lineHeightMul, features, lineHeightPx, fallbacks)
+  let polys = c.guidePolys(guide)
+  if polyLength(polys) <= 0.0:
+    return 0.0
+  c.paintLayoutOnPath(lay, polys, anchor, align, false,
+    scaleToFit)
+  widestAdvance(lay)
+
+proc textOnPathBounds*(c: Canvas, guide: Path, s: string,
+    anchor = tpaStart, align = tpaBaseline, scaleToFit = false,
+    features: openArray[Feature] = []): Rect =
+  ## Measured ink bounds of stateful text on `guide` (guide user
+  ## space). Newlines yield an empty rect.
+  if '\n' in s:
+    return rect(0, 0, 0, 0)
+  let st = c.states[^1]
+  let lay = layoutText(c.lookupFont(st.fontFace), st.fontSize, s,
+    st.letterSpacing, st.lineHeightMul, features, st.lineHeightAbs,
+    c.fallbackFonts())
+  onPathBounds(lay, c.guidePolys(guide), anchor, align, scaleToFit)
+
+proc textOnPathBounds*(c: Canvas, font: TextFont, size: float64,
+    guide: Path, s: string, anchor = tpaStart, align = tpaBaseline,
+    scaleToFit = false, letterSpacing = 0.0, lineHeightMul = 1.2,
+    lineHeightPx = 0.0, features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): Rect =
+  ## Stateless overload of `textOnPathBounds`.
+  if '\n' in s:
+    return rect(0, 0, 0, 0)
+  let lay = layoutText(font, size, s, letterSpacing, lineHeightMul,
+    features, lineHeightPx, fallbacks)
+  onPathBounds(lay, c.guidePolys(guide), anchor, align, scaleToFit)
+
+proc textOnPathOutlines*(c: Canvas, guide: Path, s: string,
+    anchor = tpaStart, align = tpaBaseline, scaleToFit = false,
+    features: openArray[Feature] = []): TextOutlines =
+  ## Capture stateful text on `guide` as outlines under the current
+  ## transform (same layout as `fillTextOnPath`).
+  if '\n' in s:
+    return TextOutlines(path: Path())
+  let st = c.states[^1]
+  let lay = layoutText(c.lookupFont(st.fontFace), st.fontSize, s,
+    st.letterSpacing, st.lineHeightMul, features, st.lineHeightAbs,
+    c.fallbackFonts())
+  captureOutlinesOnPath(lay, c.guidePolys(guide), anchor, align,
+    st.xform, scaleToFit)
+
+proc textOnPathOutlines*(c: Canvas, font: TextFont, size: float64,
+    guide: Path, s: string, anchor = tpaStart, align = tpaBaseline,
+    scaleToFit = false, letterSpacing = 0.0, lineHeightMul = 1.2,
+    lineHeightPx = 0.0, features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): TextOutlines =
+  ## Stateless overload of `textOnPathOutlines` (identity transform).
+  if '\n' in s:
+    return TextOutlines(path: Path())
+  let lay = layoutText(font, size, s, letterSpacing, lineHeightMul,
+    features, lineHeightPx, fallbacks)
+  captureOutlinesOnPath(lay, c.guidePolys(guide), anchor, align,
+    identity(), scaleToFit)
+
+proc spansOnPathOutlines*(c: Canvas, guide: Path, s: string,
+    spans: openArray[TextSpan], anchor = tpaStart,
+    align = tpaBaseline, scaleToFit = false,
+    features: openArray[Feature] = []): TextOutlines =
+  ## Capture span-styled text on `guide` as outlines (same layout as
+  ## `fillSpansOnPath`).
+  if '\n' in s:
+    return TextOutlines(path: Path())
+  let st = c.states[^1]
+  let lay = layoutSpans(c.lookupFont(st.fontFace), st.fontSize, s,
+    spans, st.letterSpacing, st.lineHeightMul, features,
+    st.lineHeightAbs, c.fallbackFonts())
+  captureOutlinesOnPath(lay, c.guidePolys(guide), anchor, align,
+    st.xform, scaleToFit)
+
+proc spansOnPathOutlines*(c: Canvas, font: TextFont, size: float64,
+    guide: Path, s: string, spans: openArray[TextSpan],
+    anchor = tpaStart, align = tpaBaseline, scaleToFit = false,
+    letterSpacing = 0.0, lineHeightMul = 1.2, lineHeightPx = 0.0,
+    features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): TextOutlines =
+  ## Stateless overload of `spansOnPathOutlines` (identity transform).
+  if '\n' in s:
+    return TextOutlines(path: Path())
+  let lay = layoutSpans(font, size, s, spans, letterSpacing,
+    lineHeightMul, features, lineHeightPx, fallbacks)
+  captureOutlinesOnPath(lay, c.guidePolys(guide), anchor, align,
+    identity(), scaleToFit)
+
+# --- Warped text: envelope distortions over captured outlines ---
+
+proc paintOutlines(c: Canvas, o: TextOutlines, strokeMode: bool) =
+  ## Paint captured outline groups: uncolored groups with the state
+  ## fill/stroke paint, colored groups with their solid color. Groups
+  ## are contiguous command ranges, so each slices into its own path.
+  if o.path.commands.len == 0 or o.groups.len == 0:
+    return
+  let st = c.states[^1]
+  for g in o.groups:
+    if g.last <= g.first or g.first < 0 or
+        g.last > o.path.commands.len:
+      continue
+    var p = Path()
+    p.commands = @(o.path.commands.toOpenArray(g.first, g.last - 1))
+    let polys = p.flatten(c.tessTol, DefaultDistTol)
+    if polys.len == 0:
+      continue
+    let paint = if g.hasColor: solidPaint(g.color)
+      else: (if strokeMode: st.stroke else: st.fill)
+    if strokeMode:
+      let w = clamp(st.strokeWidth * averageScale(st.xform), 0.0, 200.0)
+      if w <= 0.0:
+        continue
+      let dashed = applyDash(polys, st.dash, st.dashOffset)
+      if dashed.len == 0:
+        continue
+      c.backend.stroke(c.surf, dashed, paint, w, st.lineCap,
+        st.lineJoin, st.miterLimit, st.alpha, st.clip, c.shapeAA,
+        st.compOp)
+    else:
+      c.backend.fill(c.surf, polys, paint, st.alpha, st.clip,
+        c.shapeAA, st.compOp, frNonZero)
+
+proc captureWarped(lay: TextLayout, x, y: float64, ha: TextHAlign,
+    va: TextVAlign, xf: Xform, decor: TextDecor,
+    warp: TextWarpOpts): TextOutlines =
+  warpedOutlines(captureOutlines(lay, x, y, ha, va, xf, decor, true),
+    warp)
+
+proc fillWarpedText*(c: Canvas, x, y: float64, s: string,
+    warp: TextWarpOpts,
+    features: openArray[Feature] = []): float64 =
+  ## Fill text warped by `warp` (see `TextWarpOpts`): the straight
+  ## layout under the state font/align/spacing/line-height is captured
+  ## (image boxes skipped) and deformed over its ink bounds. Returns
+  ## the straight widest advance. Bounds come from the outlines
+  ## conveniences below.
+  let st = c.states[^1]
+  let lay = layoutText(c.lookupFont(st.fontFace), st.fontSize, s,
+    st.letterSpacing, st.lineHeightMul, features, st.lineHeightAbs,
+    c.fallbackFonts())
+  c.paintOutlines(captureWarped(lay, x, y, st.textHAlign,
+    st.textVAlign, st.xform, tdNone, warp), false)
+  widestAdvance(lay)
+
+proc fillWarpedText*(c: Canvas, font: TextFont, size: float64, x, y: float64,
+    s: string, warp: TextWarpOpts, ha = thaLeft, va = tvaBaseline,
+    letterSpacing = 0.0, lineHeightMul = 1.2, lineHeightPx = 0.0,
+    features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): float64 =
+  ## Stateless overload of `fillWarpedText`.
+  let lay = layoutText(font, size, s, letterSpacing, lineHeightMul,
+    features, lineHeightPx, fallbacks)
+  c.paintOutlines(captureWarped(lay, x, y, ha, va, identity(), tdNone,
+    warp), false)
+  widestAdvance(lay)
+
+proc strokeWarpedText*(c: Canvas, x, y: float64, s: string,
+    warp: TextWarpOpts,
+    features: openArray[Feature] = []): float64 =
+  ## Stroke warped text outlines with the current stroke style. Same
+  ## layout and return conventions as `fillWarpedText`.
+  let st = c.states[^1]
+  let lay = layoutText(c.lookupFont(st.fontFace), st.fontSize, s,
+    st.letterSpacing, st.lineHeightMul, features, st.lineHeightAbs,
+    c.fallbackFonts())
+  c.paintOutlines(captureWarped(lay, x, y, st.textHAlign,
+    st.textVAlign, st.xform, tdNone, warp), true)
+  widestAdvance(lay)
+
+proc strokeWarpedText*(c: Canvas, font: TextFont, size: float64, x, y: float64,
+    s: string, warp: TextWarpOpts, ha = thaLeft, va = tvaBaseline,
+    letterSpacing = 0.0, lineHeightMul = 1.2, lineHeightPx = 0.0,
+    features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): float64 =
+  ## Stateless overload of `strokeWarpedText`.
+  let lay = layoutText(font, size, s, letterSpacing, lineHeightMul,
+    features, lineHeightPx, fallbacks)
+  c.paintOutlines(captureWarped(lay, x, y, ha, va, identity(), tdNone,
+    warp), true)
+  widestAdvance(lay)
+
+proc fillWarpedSpans*(c: Canvas, x, y: float64, s: string,
+    spans: openArray[TextSpan], warp: TextWarpOpts,
+    ha = thaLeft, va = tvaBaseline,
+    features: openArray[Feature] = []): float64 =
+  ## Fill span-styled text warped by `warp` (same capture rules as
+  ## `fillWarpedText`: image boxes skipped). Returns the straight
+  ## widest advance.
+  let st = c.states[^1]
+  let lay = layoutSpans(c.lookupFont(st.fontFace), st.fontSize, s,
+    spans, st.letterSpacing, st.lineHeightMul, features,
+    st.lineHeightAbs, c.fallbackFonts())
+  c.paintOutlines(captureWarped(lay, x, y, ha, va, st.xform, tdNone,
+    warp), false)
+  widestAdvance(lay)
+
+proc fillWarpedSpans*(c: Canvas, font: TextFont, size: float64, x, y: float64,
+    s: string, spans: openArray[TextSpan], warp: TextWarpOpts,
+    ha = thaLeft, va = tvaBaseline, letterSpacing = 0.0,
+    lineHeightMul = 1.2, lineHeightPx = 0.0,
+    features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): float64 =
+  ## Stateless overload of `fillWarpedSpans`.
+  let lay = layoutSpans(font, size, s, spans, letterSpacing,
+    lineHeightMul, features, lineHeightPx, fallbacks)
+  c.paintOutlines(captureWarped(lay, x, y, ha, va, identity(), tdNone,
+    warp), false)
+  widestAdvance(lay)
+
+proc strokeWarpedSpans*(c: Canvas, x, y: float64, s: string,
+    spans: openArray[TextSpan], warp: TextWarpOpts,
+    ha = thaLeft, va = tvaBaseline,
+    features: openArray[Feature] = []): float64 =
+  ## Stroke warped span outlines with the current stroke style. Same
+  ## layout and return conventions as `fillWarpedSpans`.
+  let st = c.states[^1]
+  let lay = layoutSpans(c.lookupFont(st.fontFace), st.fontSize, s,
+    spans, st.letterSpacing, st.lineHeightMul, features,
+    st.lineHeightAbs, c.fallbackFonts())
+  c.paintOutlines(captureWarped(lay, x, y, ha, va, st.xform, tdNone,
+    warp), true)
+  widestAdvance(lay)
+
+proc strokeWarpedSpans*(c: Canvas, font: TextFont, size: float64, x, y: float64,
+    s: string, spans: openArray[TextSpan], warp: TextWarpOpts,
+    ha = thaLeft, va = tvaBaseline, letterSpacing = 0.0,
+    lineHeightMul = 1.2, lineHeightPx = 0.0,
+    features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): float64 =
+  ## Stateless overload of `strokeWarpedSpans`.
+  let lay = layoutSpans(font, size, s, spans, letterSpacing,
+    lineHeightMul, features, lineHeightPx, fallbacks)
+  c.paintOutlines(captureWarped(lay, x, y, ha, va, identity(), tdNone,
+    warp), true)
+  widestAdvance(lay)
+
+proc fillWarpedSpanBox*(c: Canvas, x, y: float64, s: string,
+    spans: openArray[TextSpan], o: TextBoxOpts, warp: TextWarpOpts,
+    features: openArray[Feature] = []): float64 =
+  ## Fill span box text warped by `warp` (same capture rules;
+  ## decor rules warp as geometry, image boxes skipped). `(x, y)` is
+  ## the box top-left. Returns the straight widest advance.
+  let st = c.states[^1]
+  let bl = layoutBoxSpans(c.lookupFont(st.fontFace), st.fontSize, s,
+    spans, st.letterSpacing, st.lineHeightMul, st.lineHeightAbs, o,
+    features, c.fallbackFonts())
+  c.paintOutlines(captureWarped(bl.lay, x, y + bl.shift, thaLeft,
+    tvaBaseline, st.xform, o.decor, warp), false)
+  widestAdvance(bl.lay)
+
+proc fillWarpedSpanBox*(c: Canvas, font: TextFont, size: float64, x, y: float64,
+    s: string, spans: openArray[TextSpan], o: TextBoxOpts,
+    warp: TextWarpOpts, letterSpacing = 0.0, lineHeightMul = 1.2,
+    lineHeightPx = 0.0, features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): float64 =
+  ## Stateless overload of `fillWarpedSpanBox`.
+  let bl = layoutBoxSpans(font, size, s, spans, letterSpacing,
+    lineHeightMul, lineHeightPx, o, features, fallbacks)
+  c.paintOutlines(captureWarped(bl.lay, x, y + bl.shift, thaLeft,
+    tvaBaseline, identity(), o.decor, warp), false)
+  widestAdvance(bl.lay)
+
+proc warpedTextOutlines*(c: Canvas, x, y: float64, s: string,
+    warp: TextWarpOpts,
+    features: openArray[Feature] = []): TextOutlines =
+  ## Capture stateful text warped by `warp` (same layout as
+  ## `fillWarpedText`). Measure via the returned `bounds`.
+  let st = c.states[^1]
+  let lay = layoutText(c.lookupFont(st.fontFace), st.fontSize, s,
+    st.letterSpacing, st.lineHeightMul, features, st.lineHeightAbs,
+    c.fallbackFonts())
+  captureWarped(lay, x, y, st.textHAlign, st.textVAlign, st.xform,
+    tdNone, warp)
+
+proc warpedTextOutlines*(c: Canvas, font: TextFont, size: float64, x, y: float64,
+    s: string, warp: TextWarpOpts, ha = thaLeft, va = tvaBaseline,
+    letterSpacing = 0.0, lineHeightMul = 1.2, lineHeightPx = 0.0,
+    features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): TextOutlines =
+  ## Stateless overload of `warpedTextOutlines` (identity transform).
+  let lay = layoutText(font, size, s, letterSpacing, lineHeightMul,
+    features, lineHeightPx, fallbacks)
+  captureWarped(lay, x, y, ha, va, identity(), tdNone, warp)
+
+proc warpedSpansOutlines*(c: Canvas, x, y: float64, s: string,
+    spans: openArray[TextSpan], warp: TextWarpOpts,
+    ha = thaLeft, va = tvaBaseline,
+    features: openArray[Feature] = []): TextOutlines =
+  ## Capture span-styled text warped by `warp` (same layout as
+  ## `fillWarpedSpans`).
+  let st = c.states[^1]
+  let lay = layoutSpans(c.lookupFont(st.fontFace), st.fontSize, s,
+    spans, st.letterSpacing, st.lineHeightMul, features,
+    st.lineHeightAbs, c.fallbackFonts())
+  captureWarped(lay, x, y, ha, va, st.xform, tdNone, warp)
+
+proc warpedSpansOutlines*(c: Canvas, font: TextFont, size: float64, x, y: float64,
+    s: string, spans: openArray[TextSpan], warp: TextWarpOpts,
+    ha = thaLeft, va = tvaBaseline, letterSpacing = 0.0,
+    lineHeightMul = 1.2, lineHeightPx = 0.0,
+    features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): TextOutlines =
+  ## Stateless overload of `warpedSpansOutlines` (identity transform).
+  let lay = layoutSpans(font, size, s, spans, letterSpacing,
+    lineHeightMul, features, lineHeightPx, fallbacks)
+  captureWarped(lay, x, y, ha, va, identity(), tdNone, warp)
 
 # --- Text outlines: capture layout as vector geometry ---
 

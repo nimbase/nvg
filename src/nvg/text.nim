@@ -1859,18 +1859,22 @@ proc appendLayoutSpan*(p: var Path, xf: Xform, lay: TextLayout, x, y: float64,
           p.closePath()
 
 proc appendBoxes*(p: var Path, xf: Xform, lay: TextLayout, x, y: float64,
-    ha: TextHAlign, va: TextVAlign, wantColor: bool, color: Color) =
+    ha: TextHAlign, va: TextVAlign, wantColor: bool, color: Color,
+    skipImages = false) =
   ## Inline-box geometry for outline capture: path boxes replay their
   ## stored path translated to the placed offset; image boxes (which
-  ## have no vector form) contribute their placed rect. Same anchor
-  ## math and color-group filter as `appendLayoutSpan`, so capture
-  ## stays pixel-consistent with the canvas box paint path.
+  ## have no vector form) contribute their placed rect, unless
+  ## `skipImages` (warp capture: nothing can paint them warped).
+  ## Same anchor math and color-group filter as `appendLayoutSpan`,
+  ## so capture stays pixel-consistent with the canvas box paint path.
   let dy = valignShift(lay, ha, va)
   for i, line in lay.lines:
     let ox = x + linePenX(line.advance, ha)
     let oy = y + dy + lay.lineY(i)
     for g in line.glyphs:
       if g.boxKind == sbkNone:
+        continue
+      if skipImages and g.boxKind == sbkImage:
         continue
       if g.hasColor != wantColor:
         continue

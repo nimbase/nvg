@@ -25,6 +25,8 @@ import ./nvg/canvas
 import ./nvg/svg
 import ./nvg/lottie
 import ./nvg/textpath
+import ./nvg/textwarp
+import ./nvg/textcurve
 
 export types
 export transform
@@ -41,6 +43,8 @@ export text
 export svg
 export lottie
 export textpath
+export textcurve
+export textwarp
 export jitctx
 when defined(nvgJit):
   export jit
