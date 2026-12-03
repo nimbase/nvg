@@ -5,7 +5,8 @@
 ## vertical orientation. Warped bounds are stroked so the envelope
 ## reads directly.
 ##
-## Run: nim c -r examples/text_warp.nim -- /path/to/font.ttf [outDir]
+## Run with a bold face for the full effect:
+##   nim c -r examples/text_warp.nim -- /path/to/bold.ttf [outDir]
 ## The font path can also come from the TEXT_FONT environment variable.
 
 import std/os
@@ -55,7 +56,7 @@ proc main(fontPath, outDir: string) =
   # --- Reference: the same string straight. ---
   caption(c, 40, 34, "straight reference")
   c.setFontSize(30.0)
-  discard c.fillText(40, 76, "Pack my box")
+  discard c.fillText(40, 76, "PACK MY BOX")
 
   # --- Kind gallery, two columns. ---
   caption(c, 40, 124, "kind gallery (bend 0.45)")
@@ -66,7 +67,7 @@ proc main(fontPath, outDir: string) =
     let x = colX[col]
     let y = 170.0 + float64(row) * 120.0
     caption(c, x, y, KindNames[i])
-    warpedRow(c, x, y + 44, "Pack my box", font, 30.0,
+    warpedRow(c, x, y + 44, "PACK MY BOX", font, 30.0,
       TextWarpOpts(kind: k, bend: 0.45))
 
   # --- Bend sweep on arc. ---
@@ -76,22 +77,22 @@ proc main(fontPath, outDir: string) =
   for i, b in bends:
     let x = 40.0 + float64(i) * 180.0
     caption(c, x, sweepY + 24, "bend " & $b)
-    warpedRow(c, x, sweepY + 68, "Ag", font, 34.0,
+    warpedRow(c, x, sweepY + 68, "AG", font, 34.0,
       TextWarpOpts(kind: twArc, bend: b))
 
   # --- Knobs: horizontal shear, vertical scale, vertical axis. ---
   let knobY = sweepY + 190.0
   caption(c, 40, knobY,
     "knobs: shear, vertical scale, vertical orientation")
-  warpedRow(c, 40, knobY + 44, "Pack my box", font, 30.0,
+  warpedRow(c, 40, knobY + 44, "PACK MY BOX", font, 30.0,
     TextWarpOpts(kind: twWave, bend: 0.4, horizontal: 0.6))
   caption(c, 40, knobY + 98, "wave + shear 0.6 (slant angle)")
-  warpedRow(c, 500, knobY + 44, "Pack my box", font, 30.0,
+  warpedRow(c, 500, knobY + 44, "PACK MY BOX", font, 30.0,
     TextWarpOpts(kind: twWave, bend: 0.4, vertical: 0.6))
   caption(c, 500, knobY + 98, "wave + vertical 0.6")
   caption(c, 40, knobY + 190.0, "wave, vertical orientation (tall box)")
-  let vpara = "Pack my box with five dozen liquor jugs. " &
-    "How vexingly quick daft zebras jump!"
+  let vpara = "PACK MY BOX WITH FIVE DOZEN LIQUOR JUGS. " &
+    "HOW VEXINGLY QUICK DAFT ZEBRAS JUMP!"
   let vo = TextBoxOpts(maxW: 220.0)
   const vw = TextWarpOpts(kind: twWave, bend: 0.5,
     orientation: twoVertical)
