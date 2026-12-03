@@ -63,12 +63,15 @@ type
     orientation*: TextWarpOrient = twoHorizontal
 
 proc warpPoint*(kind: TextWarpKind, u, v: float64,
-    o: TextWarpOpts): tuple[u, v: float64] =
+    o: TextWarpOpts, aspect = 1.0): tuple[u, v: float64] =
   ## Map normalized `(u, v)` (`u` along the long axis, `v` across, both
   ## nominally in `[0, 1]` but unboundedly evaluable) through the warp.
   ## All-zero knobs return the input exactly (early-out). Otherwise the
   ## kind shape scales with `bend`, then the `horizontal` shear and the
-  ## `vertical` center-scale apply kind-independently.
+  ## `vertical` center-scale apply kind-independently. `aspect` is the
+  ## long/short axis ratio: it keeps the shear aspect-independent, so
+  ## `horizontal` reads as a slant angle (`atan`) on any text length
+  ## instead of growing with the width.
   if o.bend == 0.0 and o.horizontal == 0.0 and o.vertical == 0.0:
     return (u, v)
   let b = o.bend
@@ -100,7 +103,7 @@ proc warpPoint*(kind: TextWarpKind, u, v: float64,
   of twFisheye:
     u1 = 0.5 + (u - 0.5) * (1.0 + b * 0.5 * cos(PI * (u - 0.5)))
     v1 = 0.5 + (v - 0.5) * (1.0 + b * 0.5 * cos(PI * (v - 0.5)))
-  let u2 = u1 + o.horizontal * (v1 - 0.5)
+  let u2 = u1 + o.horizontal * (v1 - 0.5) / max(aspect, 1e-9)
   let v2 = 0.5 + (v1 - 0.5) * (1.0 + o.vertical)
   (u2, v2)
 
@@ -114,12 +117,12 @@ proc warpXY*(o: TextWarpOpts, bounds: Rect, x, y: float64):
   if o.orientation == twoHorizontal:
     let u = (x - bounds.x) / bounds.w
     let v = (y - bounds.y) / bounds.h
-    let w = warpPoint(o.kind, u, v, o)
+    let w = warpPoint(o.kind, u, v, o, bounds.w / bounds.h)
     (bounds.x + w.u * bounds.w, bounds.y + w.v * bounds.h)
   else:
     let u = (y - bounds.y) / bounds.h
     let v = (x - bounds.x) / bounds.w
-    let w = warpPoint(o.kind, u, v, o)
+    let w = warpPoint(o.kind, u, v, o, bounds.h / bounds.w)
     (bounds.x + w.v * bounds.w, bounds.y + w.u * bounds.h)
 
 proc warpedOutlines*(o: TextOutlines, opts: TextWarpOpts): TextOutlines =

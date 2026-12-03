@@ -16,6 +16,12 @@ The text example needs a font file (or TEXT_FONT set), and forces JIT:
 ```
 nim c -r examples/text.nim -- /path/to/font.ttf
 ```
+The mark/curve/warp examples need a font file too (plain CPU backend):
+```
+nim c -r examples/text_mark.nim -- /path/to/font.ttf
+nim c -r examples/text_curve.nim -- /path/to/font.ttf
+nim c -r examples/text_warp.nim -- /path/to/font.ttf
+```
 
 The gpu example needs a font file too, and forces the Metal backend
 ```
@@ -43,3 +49,6 @@ nim c -r examples/gpu.nim -- /path/to/font.ttf
 | `filters.nim`   | same filters on a synthetic scene (no photo needed) |
 | `midsummer.nim` | A4 book pages of Midsummer II.1 with line guides    |
 | `textbox.nim`   | text boxes: align, justify, valign, overflow, fit    |
+| `text_mark.nim` | span background fills: marks, gradient mark, wrap  |
+| `text_curve.nim` | text on a path: offsets, circle/wave guides, fit   |
+| `text_warp.nim` | envelope warps: 12-kind gallery, sweeps, knobs     |

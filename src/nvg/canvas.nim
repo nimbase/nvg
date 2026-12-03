@@ -2708,6 +2708,32 @@ proc fillWarpedSpanBox*(c: Canvas, font: TextFont, size: float64, x, y: float64,
     tvaBaseline, identity(), o.decor, warp), false)
   widestAdvance(bl.lay)
 
+proc fillWarpedTextBox*(c: Canvas, x, y: float64, s: string,
+    o: TextBoxOpts, warp: TextWarpOpts,
+    features: openArray[Feature] = []): float64 =
+  ## Fill box text warped by `warp` with the state base style.
+  ## `(x, y)` is the box top-left. Same capture rules as
+  ## `fillWarpedSpanBox`. Returns the straight widest advance.
+  let st = c.states[^1]
+  let bl = layoutBoxOpts(c.lookupFont(st.fontFace), st.fontSize, s,
+    st.letterSpacing, st.lineHeightMul, st.lineHeightAbs, o,
+    features, c.fallbackFonts())
+  c.paintOutlines(captureWarped(bl.lay, x, y + bl.shift, thaLeft,
+    tvaBaseline, st.xform, tdNone, warp), false)
+  widestAdvance(bl.lay)
+
+proc fillWarpedTextBox*(c: Canvas, font: TextFont, size: float64, x, y: float64,
+    s: string, o: TextBoxOpts, warp: TextWarpOpts,
+    letterSpacing = 0.0, lineHeightMul = 1.2, lineHeightPx = 0.0,
+    features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): float64 =
+  ## Stateless overload of `fillWarpedTextBox`.
+  let bl = layoutBoxOpts(font, size, s, letterSpacing, lineHeightMul,
+    lineHeightPx, o, features, fallbacks)
+  c.paintOutlines(captureWarped(bl.lay, x, y + bl.shift, thaLeft,
+    tvaBaseline, identity(), tdNone, warp), false)
+  widestAdvance(bl.lay)
+
 proc warpedTextOutlines*(c: Canvas, x, y: float64, s: string,
     warp: TextWarpOpts,
     features: openArray[Feature] = []): TextOutlines =
@@ -2752,6 +2778,53 @@ proc warpedSpansOutlines*(c: Canvas, font: TextFont, size: float64, x, y: float6
   let lay = layoutSpans(font, size, s, spans, letterSpacing,
     lineHeightMul, features, lineHeightPx, fallbacks)
   captureWarped(lay, x, y, ha, va, identity(), tdNone, warp)
+
+proc warpedTextBoxOutlines*(c: Canvas, x, y: float64, s: string,
+    o: TextBoxOpts, warp: TextWarpOpts,
+    features: openArray[Feature] = []): TextOutlines =
+  ## Capture box text warped by `warp` (same layout as
+  ## `fillWarpedTextBox`). Measure via the returned `bounds`.
+  let st = c.states[^1]
+  let bl = layoutBoxOpts(c.lookupFont(st.fontFace), st.fontSize, s,
+    st.letterSpacing, st.lineHeightMul, st.lineHeightAbs, o, features,
+    c.fallbackFonts())
+  captureWarped(bl.lay, x, y + bl.shift, thaLeft, tvaBaseline,
+    st.xform, tdNone, warp)
+
+proc warpedTextBoxOutlines*(c: Canvas, font: TextFont, size: float64,
+    x, y: float64, s: string, o: TextBoxOpts, warp: TextWarpOpts,
+    letterSpacing = 0.0, lineHeightMul = 1.2, lineHeightPx = 0.0,
+    features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): TextOutlines =
+  ## Stateless overload of `warpedTextBoxOutlines`.
+  let bl = layoutBoxOpts(font, size, s, letterSpacing, lineHeightMul,
+    lineHeightPx, o, features, fallbacks)
+  captureWarped(bl.lay, x, y + bl.shift, thaLeft, tvaBaseline,
+    identity(), tdNone, warp)
+
+proc warpedSpanBoxOutlines*(c: Canvas, x, y: float64, s: string,
+    spans: openArray[TextSpan], o: TextBoxOpts, warp: TextWarpOpts,
+    features: openArray[Feature] = []): TextOutlines =
+  ## Capture span box text warped by `warp` (same layout as
+  ## `fillWarpedSpanBox`, including decor rules).
+  let st = c.states[^1]
+  let bl = layoutBoxSpans(c.lookupFont(st.fontFace), st.fontSize, s,
+    spans, st.letterSpacing, st.lineHeightMul, st.lineHeightAbs, o,
+    features, c.fallbackFonts())
+  captureWarped(bl.lay, x, y + bl.shift, thaLeft, tvaBaseline,
+    st.xform, o.decor, warp)
+
+proc warpedSpanBoxOutlines*(c: Canvas, font: TextFont, size: float64,
+    x, y: float64, s: string, spans: openArray[TextSpan],
+    o: TextBoxOpts, warp: TextWarpOpts, letterSpacing = 0.0,
+    lineHeightMul = 1.2, lineHeightPx = 0.0,
+    features: openArray[Feature] = [],
+    fallbacks: openArray[TextFont] = []): TextOutlines =
+  ## Stateless overload of `warpedSpanBoxOutlines`.
+  let bl = layoutBoxSpans(font, size, s, spans, letterSpacing,
+    lineHeightMul, lineHeightPx, o, features, fallbacks)
+  captureWarped(bl.lay, x, y + bl.shift, thaLeft, tvaBaseline,
+    identity(), o.decor, warp)
 
 # --- Text outlines: capture layout as vector geometry ---
 

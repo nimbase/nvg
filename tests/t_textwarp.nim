@@ -61,12 +61,13 @@ test "secondary knobs shear and scale":
   let font = loadFontBytes(buildTestFont())
   var c = newCanvas(260, 120)
   let so = c.textOutlines(font, 20.0, 10, 60, "AB")
-  # Isolated shear (bend 0): top rows lean left, bottom rows right,
-  # widening the ink (apex still defines the left edge).
+  # Isolated shear (bend 0): rows lean by slant angle, independent
+  # of text length (aspect-corrected to a +-3.5px shift here).
   let sh = c.warpedTextOutlines(font, 20.0, 10, 60, "AB",
     TextWarpOpts(kind: twWave, bend: 0.0, horizontal: 0.5))
-  check close(sh.bounds.x, so.bounds.x)
-  check close(sh.bounds.w, so.bounds.w + 5.0)
+  check close(sh.bounds.x, 11.5)
+  check close(sh.bounds.w, 22.0)
+  check sh.bounds.w > so.bounds.w
   let sc = c.warpedTextOutlines(font, 20.0, 10, 60, "AB",
     TextWarpOpts(kind: twArc, bend: 0.5, vertical: 0.5))
   check close(sc.bounds.h, 1.5 * 17.0)
@@ -113,3 +114,22 @@ test "stroke warp draws ink":
   discard c.strokeWarpedText(font, 20.0, 10, 60, "AB",
     TextWarpOpts(kind: twRise, bend: 0.5))
   check countInk(c) > 0
+
+test "box warps paint and capture":
+  let font = loadFontBytes(buildTestFont())
+  var c = newCanvas(200, 120)
+  c.clear(rgb(255, 255, 255))
+  c.setFillColor(rgbf(0, 0, 0))
+  let o = TextBoxOpts(maxW: 120.0)
+  check c.fillWarpedTextBox(font, 20.0, 10, 20, "AB", o,
+    TextWarpOpts(kind: twArch, bend: 0.4)) == 26.0
+  let bo = c.warpedTextBoxOutlines(font, 20.0, 10, 20, "AB", o,
+    TextWarpOpts(kind: twArch, bend: 0.4))
+  check bo.bounds.h > 0.0 and bo.bounds.w > 0.0
+  check countInk(c) > 0
+  let spans = [TextSpan(first: 0, last: 1, hasColor: true,
+    color: rgbf(1, 0, 0))]
+  let so = c.warpedSpanBoxOutlines(font, 20.0, 10, 60, "AB", spans,
+    o, TextWarpOpts(kind: twBulge, bend: 0.4))
+  check so.groups.len == 2
+  check so.groups[1].hasColor
