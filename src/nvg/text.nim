@@ -58,6 +58,7 @@ import std/tables
 import std/unicode
 import ./types
 import ./path
+import ./paint
 import ./hintfit
 import harfnim
 
@@ -217,6 +218,9 @@ type
       ## Per-glyph ink color (spans); otherwise the layout paint.
     decor*: TextDecor
       ## Per-glyph decoration override (`tdNone` = layout decor).
+    bg*: SpanBackground
+      ## Per-glyph background fill (spans); `hasPaint` off draws
+      ## nothing. Copied from the span like color/decor.
     boxKind*: SpanBoxKind
       ## `sbkNone` for ordinary shaped glyphs, else an inline box
       ## (image/path) drawn by the canvas paint path.
@@ -300,22 +304,37 @@ type
       boxW*, boxH*: float64
         ## Intrinsic size in px.
 
+  SpanBackground* = object
+    ## Fill behind a span range, like HTML `<mark>`. `hasPaint` off
+    ## draws nothing (the zero value). `paint` is any `Paint`
+    ## (solid, gradient, pattern); `padX`/`padY` expand the line
+    ## band on each side; `radius` rounds all four corners
+    ## (`0` = square).
+    hasPaint*: bool
+    paint*: Paint
+    padX*, padY*: float64
+    radius*: float64
+
   TextSpan* = object
     ## A byte range `[first, last)` in shared text with its own font
     ## (`nil` = layout font), size (`<= 0` = layout size), color
     ## (`hasColor` off = layout paint) and decor (`tdNone` = layout
-    ## decor). Ranges must be sorted, non-overlapping, and inside
-    ## the text; gaps use the layout style. A span may instead carry
-    ## an inline box (`box.kind != sbkNone`, over one U+FFFC): the
-    ## range lays out as a replaced box with `alignSelf`/`flexGrow`
-    ## flex item options (`flexGrow > 0` absorbs leftover distribution
-    ## width as trailing space after the box; only boxes grow).
+    ## decor). `bg` fills a line-height band behind the range
+    ## (`hasPaint` off = transparent); wrapped lines split the mark
+    ## per fragment like HTML inline backgrounds. Ranges must be
+    ## sorted, non-overlapping, and inside the text; gaps use the
+    ## layout style. A span may instead carry an inline box
+    ## (`box.kind != sbkNone`, over one U+FFFC): the range lays out
+    ## as a replaced box with `alignSelf`/`flexGrow` flex item options
+    ## (`flexGrow > 0` absorbs leftover distribution width as trailing
+    ## space after the box; only boxes grow).
     first*, last*: int
     font*: TextFont
     size*: float64
     color*: Color
     hasColor*: bool
     decor*: TextDecor
+    bg*: SpanBackground
     box*: SpanBox
     alignSelf*: FlexAlign
     flexGrow*: float64
@@ -795,6 +814,7 @@ proc assembleSpans*(font: TextFont, px: float64,
       gg.hasColor = spans[gsi].hasColor
       gg.color = spans[gsi].color
       gg.decor = spans[gsi].decor
+      gg.bg = spans[gsi].bg
   template emitBox(si: int, atCluster: uint32) =
     let gsi = segs[si].span
     let (bw, bh) = fittedBox(spans[gsi], px)
@@ -809,6 +829,7 @@ proc assembleSpans*(font: TextFont, px: float64,
     gg.hasColor = spans[gsi].hasColor
     gg.color = spans[gsi].color
     gg.decor = spans[gsi].decor
+    gg.bg = spans[gsi].bg
     boxes.add((result.glyphs.len, si))
     result.glyphs.add(gg)
     pen += bw
@@ -1224,6 +1245,43 @@ proc spanAt*(spans: openArray[TextSpan], bytePos: int): int =
       return i
   -1
 
+proc spanBackground*(p: Paint, padX = 0.0, padY = 0.0,
+    radius = 0.0): SpanBackground =
+  ## Background fill from any `Paint` (gradient, pattern, solid).
+  SpanBackground(hasPaint: true, paint: p, padX: padX, padY: padY,
+    radius: radius)
+
+proc markBackground*(c: Color, padX = 2.0, padY = 1.0,
+    radius = 2.0): SpanBackground =
+  ## Solid-color `<mark>` background with the usual defaults: a
+  ## couple px of side bearing, 1px top/bottom, softly rounded.
+  SpanBackground(hasPaint: true, paint: solidPaint(c), padX: padX,
+    padY: padY, radius: radius)
+
+proc markSpan*(first, last: int, c: Color, padX = 2.0, padY = 1.0,
+    radius = 2.0): TextSpan =
+  ## One-liner `<mark>`: the byte range `[first, last)` draws a
+  ## solid background behind the glyphs. Combine with foreground
+  ## style by mutating the result (`s.color`, `s.hasColor`, ...).
+  TextSpan(first: first, last: last, bg: markBackground(c, padX,
+    padY, radius))
+
+proc paintSpan*(first, last: int, p: Paint, padX = 0.0, padY = 0.0,
+    radius = 0.0): TextSpan =
+  ## Background span from any `Paint` (gradient/pattern/solid).
+  TextSpan(first: first, last: last,
+    bg: spanBackground(p, padX, padY, radius))
+
+proc sameBackground*(a, b: SpanBackground): bool =
+  ## Grouping equality: paint value plus geometry. Floats compare
+  ## exactly; spans built by the same helper call group together.
+  if a.hasPaint != b.hasPaint:
+    return false
+  if not a.hasPaint:
+    return true
+  a.padX == b.padX and a.padY == b.padY and a.radius == b.radius and
+    samePaint(a.paint, b.paint)
+
 proc layoutSpans*(font: TextFont, sizePx: float64, s: string,
     spans: openArray[TextSpan], letterSpacing = 0.0,
     lineHeightMul = 1.2, features: openArray[Feature] = [],
@@ -1457,6 +1515,43 @@ proc selectionRects*(lay: TextLayout, fromLine, fromByte, toLine,
     if y1 > y0:
       result.add(rect(x0, y0, x1 - x0, y1 - y0))
 
+proc spanBgGroups*(lay: TextLayout, li: int): seq[
+    tuple[x0, x1, y0, y1: float64, bg: SpanBackground]] =
+  ## Background bands for line `li`, line-local (add the line pen
+  ## and baseline like `selectionRects`). One rect per contiguous
+  ## equal-`bg` run: `x` spans the run's pen range (first origin to
+  ## the next glyph's origin, else the line advance, so gaps are
+  ## covered), `y` is the line band (`-0.8` to `+0.2` of the line's
+  ## largest size) expanded by the run's pad. Runs without paint or
+  ## with empty extents are skipped; wrapped lines naturally split
+  ## per fragment.
+  result = @[]
+  if li < 0 or li >= lay.lines.len:
+    return
+  let line = lay.lines[li]
+  if line.glyphs.len == 0:
+    return
+  let ms = lay.lineMaxSize(li)
+  var i = 0
+  while i < line.glyphs.len:
+    let bg = line.glyphs[i].bg
+    if not bg.hasPaint:
+      inc i
+      continue
+    var j = i
+    while j + 1 < line.glyphs.len and
+        sameBackground(line.glyphs[j + 1].bg, bg):
+      inc j
+    let nx = if j + 1 < line.glyphs.len: line.glyphs[j + 1].x
+      else: line.advance
+    var x0 = line.glyphs[i].x - bg.padX
+    var x1 = nx + bg.padX
+    var y0 = -ms * 0.8 - bg.padY
+    var y1 = ms * 0.2 + bg.padY
+    if x1 > x0 and y1 > y0:
+      result.add((x0, x1, y0, y1, bg))
+    i = j + 1
+
 proc measureLayout*(lay: TextLayout, ha: TextHAlign): TextMetrics =
   ## Widest advance, ink size and line count for an already shaped
   ## layout. Anchor-free: alignment never changes these fields.
@@ -1482,6 +1577,7 @@ proc withScaleX*(lay: TextLayout, sx: float64): TextLayout =
       if gg.hasInk:
         gg.x0 *= k
         gg.x1 *= k
+      gg.bg.padX *= k
       nl.glyphs.add(gg)
     result.lines.add(nl)
 

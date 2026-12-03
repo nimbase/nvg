@@ -269,6 +269,40 @@ proc withMip*(p: Paint): Paint =
   result = p
   result.pattern.img = p.pattern.img.mipFor(lod)
 
+proc samePaint*(a, b: Paint): bool =
+  ## Value equality for batching (maps, params, stops, image
+  ## identity). Floats compare exactly; paints built by the same
+  ## constructor call batch together.
+  if a.kind != b.kind:
+    return false
+  if a.map != b.map:
+    return false
+  case a.kind
+  of pkSolid:
+    a.solid == b.solid
+  of pkLinear:
+    a.linear.sx == b.linear.sx and a.linear.sy == b.linear.sy and
+      a.linear.ex == b.linear.ex and a.linear.ey == b.linear.ey and
+      a.linear.icol == b.linear.icol and a.linear.ocol == b.linear.ocol and
+      a.linear.stops == b.linear.stops
+  of pkRadial:
+    a.radial.cx == b.radial.cx and a.radial.cy == b.radial.cy and
+      a.radial.inr == b.radial.inr and a.radial.outr == b.radial.outr and
+      a.radial.icol == b.radial.icol and a.radial.ocol == b.radial.ocol and
+      a.radial.stops == b.radial.stops
+  of pkBox:
+    a.box.cx == b.box.cx and a.box.cy == b.box.cy and
+      a.box.ex == b.box.ex and a.box.ey == b.box.ey and
+      a.box.radius == b.box.radius and a.box.feather == b.box.feather and
+      a.box.icol == b.box.icol and a.box.ocol == b.box.ocol and
+      a.box.stops == b.box.stops
+  of pkPattern:
+    a.pattern.img == b.pattern.img and
+      a.pattern.ox == b.pattern.ox and a.pattern.oy == b.pattern.oy and
+      a.pattern.ex == b.pattern.ex and a.pattern.ey == b.pattern.ey and
+      a.pattern.angle == b.pattern.angle and
+      a.pattern.tint == b.pattern.tint
+
 proc sample*(p: Paint, x, y: float64): Color =
   case p.kind
   of pkSolid:

@@ -342,6 +342,71 @@ test "spans mix fonts and colors":
   check lay.lines[0].glyphs[1].hasColor
   check lay.lines[0].glyphs[0].hasColor == false
 
+test "span backgrounds group pen ranges with band geometry":
+  let font = loadFontBytes(buildTestFont())
+  let spans = [markSpan(1, 2, rgbf(1, 1, 0))]
+  let lay = layoutSpans(font, 20.0, "AB", spans)
+  check lay.lines[0].glyphs[0].bg.hasPaint == false
+  check lay.lines[0].glyphs[1].bg.hasPaint
+  let groups = spanBgGroups(lay, 0)
+  check groups.len == 1
+  # B pen is 12..26; default mark pads 2/1 expand the band.
+  check close(groups[0].x0, 10.0) and close(groups[0].x1, 28.0)
+  check close(groups[0].y0, -17.0) and close(groups[0].y1, 5.0)
+  # Geometry never moves the glyphs or the advance.
+  let plain = layoutSpans(font, 20.0, "AB", [])
+  check lay.lines[0].advance == plain.lines[0].advance
+  check lay.lines[0].glyphs[1].x == plain.lines[0].glyphs[1].x
+
+test "span backgrounds paint behind glyphs":
+  let font = loadFontBytes(buildTestFont())
+  var c = newCanvas(120, 60)
+  c.clear(rgb(255, 255, 255))
+  c.setFillColor(rgbf(0, 0, 0))
+  discard c.fillSpans(font, 20.0, 10, 30, "AB",
+    [markSpan(1, 2, rgbf(1, 1, 0))])
+  let overBg = c.surface.getPixel(29, 15)
+  check overBg.r > 0.9 and overBg.g > 0.9 and overBg.b < 0.1
+  let noBg = c.surface.getPixel(15, 15)
+  check noBg.r > 0.9 and noBg.g > 0.9 and noBg.b > 0.9
+  let inkOverBg = c.surface.getPixel(29, 25)
+  check inkOverBg.r < 0.1 and inkOverBg.g < 0.1 and
+    inkOverBg.b < 0.1
+
+test "span backgrounds split across wrapped lines":
+  let font2 = loadFontBytes(buildTestFont())
+  let o = TextBoxOpts(maxW: 20.0, ha: thaLeft, va: tvaTop)
+  let spans = [markSpan(0, 3, rgbf(1, 1, 0), 0.0, 0.0, 0.0)]
+  let bl = layoutBoxSpans(font2, 20.0, "A B", spans, 0.0, 1.2,
+    0.0, o, [], [])
+  check bl.lay.lines.len == 2
+  let g0 = spanBgGroups(bl.lay, 0)
+  let g1 = spanBgGroups(bl.lay, 1)
+  check g0.len == 1 and g1.len == 1
+  check close(g0[0].x1 - g0[0].x0, 12.0)
+  check close(g1[0].x1 - g1[0].x0, 14.0)
+  var d = newCanvas(120, 80)
+  d.clear(rgb(255, 255, 255))
+  d.setFillColor(rgbf(0, 0, 0))
+  discard d.fillSpanBox(font2, 20.0, 10, 10, "A B", spans, o)
+  let top = d.surface.getPixel(12, 10)
+  check top.r > 0.9 and top.g > 0.9 and top.b < 0.1
+  let gap = d.surface.getPixel(12, 30)
+  check gap.r > 0.9 and gap.g > 0.9 and gap.b > 0.9
+  let bottom = d.surface.getPixel(12, 34)
+  check bottom.r > 0.9 and bottom.g > 0.9 and bottom.b < 0.1
+
+test "gradient span backgrounds paint":
+  let font = loadFontBytes(buildTestFont())
+  var c = newCanvas(120, 60)
+  c.clear(rgb(255, 255, 255))
+  c.setFillColor(rgbf(0, 0, 0))
+  let g = linearGradient(0, 0, 40, 0, rgbf(1, 0, 0), rgbf(0, 0, 1))
+  discard c.fillSpans(font, 20.0, 10, 30, "AB",
+    [paintSpan(0, 2, g)])
+  let p = c.surface.getPixel(15, 15)
+  check not (p.r > 0.9 and p.g > 0.9 and p.b > 0.9)
+
 test "span box draws mixed colors":
   let c = newCanvas(120, 120)
   c.clear(rgb(255, 255, 255))

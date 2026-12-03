@@ -503,6 +503,60 @@ proc paintGroup(c: Canvas, lay: TextLayout, x, y: float64,
     ha: TextHAlign, va: TextVAlign, strokeMode: bool, wantColor: bool,
     color: Color, gridFit = false)
 
+proc paintSpanBgs(c: Canvas, lay: TextLayout, x, y: float64,
+    ha: TextHAlign, va: TextVAlign) =
+  ## Fill span background bands behind the glyphs (see
+  ## `spanBgGroups`): one rect per contiguous equal-`bg` run, batched
+  ## by paint value. Always fills (even for stroked text), honoring
+  ## the state alpha/clip/comp-op. Image paints with a nil image are
+  ## skipped (transparent by construction).
+  if lay.lines.len == 0:
+    return
+  var groups: seq[tuple[rx, ry, rw, rh: float64,
+    bg: SpanBackground]] = @[]
+  let st = c.states[^1]
+  let dy = valignShift(lay, ha, va)
+  for li, line in lay.lines:
+    let ox = x + linePenX(line.advance, ha)
+    let oy = y + dy + lay.lineY(li)
+    for g in spanBgGroups(lay, li):
+      if not g.bg.hasPaint:
+        continue
+      if g.bg.paint.kind == pkPattern and
+          g.bg.paint.pattern.img == nil:
+        continue
+      let rw = g.x1 - g.x0
+      let rh = g.y1 - g.y0
+      if rw <= 0.0 or rh <= 0.0:
+        continue
+      groups.add((ox + g.x0, oy + g.y0, rw, rh, g.bg))
+  if groups.len == 0:
+    return
+  var paints: seq[Paint] = @[]
+  for g in groups:
+    var seen = false
+    for p in paints:
+      if samePaint(p, g.bg.paint):
+        seen = true
+        break
+    if not seen:
+      paints.add(g.bg.paint)
+  for p in paints:
+    var path = Path()
+    for g in groups:
+      if not samePaint(g.bg.paint, p):
+        continue
+      if g.bg.radius >= 0.1:
+        path.roundedRect(g.rx, g.ry, g.rw, g.rh,
+          min(g.bg.radius, min(g.rw, g.rh) * 0.5), st.xform)
+      else:
+        path.rect(g.rx, g.ry, g.rw, g.rh, st.xform)
+    let polys = path.flatten(c.tessTol, DefaultDistTol)
+    if polys.len == 0:
+      continue
+    c.backend.fill(c.surf, polys, p, st.alpha, st.clip, c.shapeAA,
+      st.compOp, frNonZero)
+
 proc paintBoxes(c: Canvas, lay: TextLayout, x, y: float64,
     ha: TextHAlign, va: TextVAlign, wantColor: bool, color: Color) =
   ## Draw inline replaced boxes (image/path spans): image boxes fill
@@ -563,6 +617,7 @@ proc paintBoxes(c: Canvas, lay: TextLayout, x, y: float64,
 proc paintLayout(c: Canvas, lay: TextLayout, x, y: float64,
     ha: TextHAlign, va: TextVAlign, strokeMode: bool,
     gridFit = false) =
+  c.paintSpanBgs(lay, x, y, ha, va)
   var cols: seq[Color] = @[]
   for line in lay.lines:
     for g in line.glyphs:
