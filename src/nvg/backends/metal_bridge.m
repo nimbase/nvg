@@ -7,7 +7,6 @@
 #import <Foundation/Foundation.h>
 #include "metal_bridge.h"
 #include <string.h>
-#include <stdio.h>
 
 @interface NvgMtlCtx : NSObject {
 @public
@@ -93,14 +92,34 @@ static void syncInflight(NvgMtlCtx *c) {
 int nvgmtl_build(void *p, int slot, const char *src, int srclen,
     const char *name, int namelen) {
   @autoreleasepool {
-    // TEMPORARY CI diagnostic (hang triage): unbuffered progress so a
-    // stuck shader compile shows exactly which slot never finishes.
-    fprintf(stderr, "[nvgmtl] build slot %d name %.*s srclen %d\n", slot,
-      namelen, name, srclen);
     NvgMtlCtx *c = (NvgMtlCtx *)p;
     if (c == NULL || slot < 0 || slot >= NVGMTL_SLOTS) return -1;
     if (src == NULL || srclen <= 0 || name == NULL || namelen <= 0)
-      return -1;
+      return -2;
+    // Process-wide pipeline cache: identical (device, source, entry)
+    // builds compile once no matter how many contexts a process
+    // creates (t_metal builds 40). Contexts keep their own retains;
+    // cached pipelines are never evicted (a few dozen KB per entry).
+    static NSMutableDictionary<NSString *,
+      id<MTLComputePipelineState>> *cache = nil;
+    if (cache == nil) cache = [[NSMutableDictionary alloc] init];
+    uint64_t h = 1469598103934665603ull;
+    for (int i = 0; i < srclen; i++) {
+      h ^= (uint64_t)(unsigned char)src[i];
+      h *= 1099511628211ull;
+    }
+    NSString *key = [NSString stringWithFormat:@"%p|%d|%.*s|%llx",
+      c->dev, srclen, namelen, name, h];
+    id<MTLComputePipelineState> hit = nil;
+    @synchronized (cache) {
+      hit = [cache objectForKey:key];
+      if (hit != nil) [hit retain];
+    }
+    if (hit != nil) {
+      [c->pipes[slot] release];
+      c->pipes[slot] = hit;
+      return 0;
+    }
     NSString *s = [[NSString alloc] initWithBytes:src
                                            length:(NSUInteger)srclen
                                          encoding:NSUTF8StringEncoding];
@@ -126,8 +145,10 @@ int nvgmtl_build(void *p, int slot, const char *src, int srclen,
     if (ps == nil) return -5;
     [c->pipes[slot] release];
     c->pipes[slot] = [ps retain];
+    @synchronized (cache) {
+      [cache setObject:ps forKey:key];
+    }
     [ps release];
-    fprintf(stderr, "[nvgmtl] built slot %d ok\n", slot);
     return 0;
   }
 }

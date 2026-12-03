@@ -3,8 +3,14 @@ import nvg
 import nvg/backends/metal
 import nvg/surface
 
+const metalLive = defined(macosx) and defined(dontSkipMetal)
+  ## Metal tests need a real, usable GPU: CI runners stall building
+  ## the shader pipelines, so the suite skips there. Pass
+  ## `-d:dontSkipMetal` to run them locally (tests/config.nims
+  ## defines it automatically whenever $CI is empty).
+
 test "metal device enumerates with a name":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     var ctx = newMetalCtx(1, 1)
@@ -14,7 +20,7 @@ test "metal device enumerates with a name":
     skip()
 
 test "metal close is deterministic and double-close safe":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     var ctx = newMetalCtx(4, 4)
@@ -32,7 +38,7 @@ test "metal close is deterministic and double-close safe":
     skip()
 
 test "compute solid fill matches cpu surface":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 8
@@ -50,7 +56,7 @@ test "compute solid fill matches cpu surface":
     skip()
 
 test "compute linear gradient matches cpu within 1 lsb":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 16
@@ -81,7 +87,7 @@ test "compute linear gradient matches cpu within 1 lsb":
     skip()
 
 test "compute source-over matches cpu within 1 lsb":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 8
@@ -120,7 +126,7 @@ test "compute source-over matches cpu within 1 lsb":
     skip()
 
 test "compute all blend ops match cpu":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 8
@@ -174,7 +180,7 @@ test "compute all blend ops match cpu":
     skip()
 
 test "metal backend canvas fill matches cpu":
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 24
     const H = 24
     var cpu = newCanvas(W, H)
@@ -201,7 +207,7 @@ test "metal backend canvas fill matches cpu":
     skip()
 
 test "metal backend canvas stroke matches cpu":
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 24
     const H = 24
     var cpu = newCanvas(W, H)
@@ -229,7 +235,7 @@ test "metal backend canvas stroke matches cpu":
     skip()
 
 test "metal backend shades linear paint on gpu":
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 16
     const H = 16
     let p = linearGradient(0, 0, 16, 0, rgbf(0, 0, 0), rgbf(1, 1, 1))
@@ -254,7 +260,7 @@ test "metal backend shades linear paint on gpu":
     skip()
 
 test "metal backend shades multi-stop linear on gpu":
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 16
     const H = 16
     let p = linearGradientStops(0, 0, 16, 0, [
@@ -283,7 +289,7 @@ test "metal backend shades multi-stop linear on gpu":
     skip()
 
 test "metal backend shades multi-stop radial and box on gpu":
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 16
     const H = 16
     let paints = [
@@ -321,7 +327,7 @@ test "metal backend shades multi-stop radial and box on gpu":
     skip()
 
 test "metal backend shades hard stops on gpu":
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 16
     const H = 16
     let p = linearGradientStops(0, 0, 16, 0, [
@@ -353,7 +359,7 @@ test "metal backend shades hard stops on gpu":
 test "metal backend shades multi-stop under blend ops on gpu":
   # Measured 2026-12-02, Apple GPU: max 1 (overlay, hardLight), 0
   # everywhere else. Tiers match the 2-stop blend test (1/2 LSB).
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 16
     const H = 16
     let p = linearGradientStops(0, 0, 16, 0, [
@@ -414,7 +420,7 @@ test "metal backend shades mapped gradients on gpu":
   # Transformed canvas bakes a non-identity device-to-user map into
   # the paint; the shade kernels sample through it in float32 (one
   # extra dot product vs identity), so the bound is 2 LSB.
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 24
     const H = 24
     proc applyXfm(c: Canvas, which: int) =
@@ -475,7 +481,7 @@ test "metal backend shades mapped gradients on gpu":
 test "metal backend shades sub-rect via bbox dispatch":
   # Odd origin + partial size exercises the origin-aware kernels
   # (dims.zw offset); solid is byte-identical, gradients bounded.
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 48
     const H = 40
     let mb = newMetalBackend(W, H)
@@ -511,7 +517,7 @@ test "metal backend shades sub-rect via bbox dispatch":
     skip()
 
 test "metal backend falls back past 8 stops":
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 16
     const H = 16
     var stops: array[9, GradientStop]
@@ -535,7 +541,7 @@ test "metal backend falls back past 8 stops":
     skip()
 
 test "metal backend shades radial paint on gpu":
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 16
     const H = 16
     let p = radialGradient(8, 8, 1, 8, rgbf(0, 0, 0), rgbf(1, 1, 1))
@@ -560,7 +566,7 @@ test "metal backend shades radial paint on gpu":
     skip()
 
 test "metal backend shades box paint on gpu":
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 16
     const H = 16
     let p = boxGradient(8, 8, 5, 5, 2, 3, rgbf(0, 0, 0), rgbf(1, 1, 1))
@@ -585,7 +591,7 @@ test "metal backend shades box paint on gpu":
     skip()
 
 test "metal backend shades pattern paints on gpu":
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 8
     const H = 8
     var px = newSeq[uint8](4 * 4 * 4)
@@ -623,7 +629,7 @@ test "metal backend shades pattern paints on gpu":
 test "metal backend shades mapped patterns on gpu":
   # Same map-sampling argument as mapped gradients: one extra float32
   # dot product, bound 2 LSB.
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 12
     const H = 12
     var px = newSeq[uint8](4 * 4 * 4)
@@ -670,7 +676,7 @@ test "metal backend shades mapped patterns on gpu":
     skip()
 
 test "metal backend shades blend ops on gpu":
-  when defined(macosx) and defined(nvgMetal):
+  when metalLive and defined(nvgMetal):
     const W = 16
     const H = 16
     let bar1 = [coSourceIn, coDestinationOver, coLighter, coXor,
@@ -752,7 +758,7 @@ test "metal backend shades blend ops on gpu":
     skip()
 
 test "compute radial gradient matches cpu within 1 lsb":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 16
@@ -783,7 +789,7 @@ test "compute radial gradient matches cpu within 1 lsb":
     skip()
 
 test "compute box gradient matches cpu within 1 lsb":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 16
@@ -814,7 +820,7 @@ test "compute box gradient matches cpu within 1 lsb":
     skip()
 
 test "compute nearest pattern matches cpu within 1 lsb":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 8
@@ -923,7 +929,7 @@ test "cpu gaussian blur spreads monotonically":
   check tiny.getPixel(1, 1).toRgba8() == (0u8, 255u8, 0u8, 255u8)
 
 test "compute box blur is byte-identical to cpu":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 9
@@ -949,7 +955,7 @@ test "compute box blur is byte-identical to cpu":
     skip()
 
 test "compute gaussian blur is byte-identical to cpu":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 9
@@ -1006,7 +1012,7 @@ test "cpu unsharp mask keeps transparent transparent":
   check s.getPixel(0, 1).toRgba8()[3] == 0u8
 
 test "compute unsharp mask matches cpu within 2 lsb":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 9
@@ -1070,7 +1076,7 @@ test "cpu mosaic hand computed":
   check noop.getPixel(0, 0).toRgba8() == (255u8, 0u8, 0u8, 255u8)
 
 test "compute mosaic is byte-identical to cpu":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 9
@@ -1096,7 +1102,7 @@ test "compute mosaic is byte-identical to cpu":
     skip()
 
 test "compute bilinear pattern matches cpu within 1 lsb":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 8
@@ -1230,7 +1236,7 @@ test "cpu color noise decorrelates channels":
   check noop.getPixel(0, 0).toRgba8() == (100u8, 100u8, 100u8, 255u8)
 
 test "compute noise is byte-identical to cpu":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 9
@@ -1308,7 +1314,7 @@ test "cpu swirl keeps center and outside":
   check noop.getPixel(0, 0).toRgba8() == (100u8, 100u8, 100u8, 255u8)
 
 test "compute ripple and swirl match cpu within 1 lsb":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 9
@@ -1424,7 +1430,7 @@ test "cpu domain warp fixes flat images":
   check noop.getPixel(0, 0).toRgba8() == (100u8, 100u8, 100u8, 255u8)
 
 test "compute turbulence and warp match cpu within 2 lsb":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 9
@@ -1524,7 +1530,7 @@ test "cpu motion blur hand computed":
   check flat.getPixel(1, 1).toRgba8() == (100u8, 150u8, 200u8, 255u8)
 
 test "compute motion blur matches cpu within 1 lsb":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 9
@@ -1615,7 +1621,7 @@ test "cpu dominant colors hand computed":
   check fp[0].toRgba8() == (100u8, 150u8, 200u8, 255u8)
 
 test "compute maskFromAlpha is byte-identical to cpu":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 9
@@ -1637,7 +1643,7 @@ test "compute maskFromAlpha is byte-identical to cpu":
     skip()
 
 test "compute maskInvert is byte-identical to cpu":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 9
@@ -1660,7 +1666,7 @@ test "compute maskInvert is byte-identical to cpu":
     skip()
 
 test "compute maskFromLuminance matches cpu within 1 lsb":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 9
@@ -1688,7 +1694,7 @@ test "compute maskFromLuminance matches cpu within 1 lsb":
     skip()
 
 test "compute maskCombine matches cpu within 1 lsb":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 9
@@ -1724,7 +1730,7 @@ test "compute maskCombine matches cpu within 1 lsb":
     skip()
 
 test "compute blitMasked matches cpu":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 10
@@ -1790,7 +1796,7 @@ test "compute blitMasked matches cpu":
     skip()
 
 test "compute compositeOver matches cpu":
-  when defined(macosx):
+  when metalLive:
     if not mtlAvailable():
       skip()
     const W = 10
